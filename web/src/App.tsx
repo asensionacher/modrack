@@ -6,6 +6,7 @@ const ModuleDetail = lazy(() => import("./ModuleDetail"));
 const ProviderArea = lazy(() => import("./ProviderArea"));
 const StateArea = lazy(() => import("./StateArea"));
 const UsersArea = lazy(() => import("./UsersArea"));
+const TokensArea = lazy(() => import("./TokensArea"));
 const emptyModule: Pick<Module, "namespace" | "name" | "provider" | "repository"> = {
   namespace: "", name: "", provider: "", repository: "",
 };
@@ -26,6 +27,7 @@ function App() {
   const providerRoute = route === "#providers" || route.startsWith("#providers/");
   const stateRoute = route === "#states";
   const usersRoute = route === "#users";
+  const tokensRoute = route === "#tokens";
   const canManageUsers = identity?.role === "admin" && identity.namespace === "*";
   const terraformAuthorization = new URLSearchParams(window.location.search).get("terraform_authorize") === "1";
 
@@ -172,9 +174,10 @@ function App() {
         <div className="brand"><span className="brand-mark" aria-hidden="true">M</span><span>ModRack<span className="brand-dot">.</span><small>Your infrastructure, together</small></span></div>
         <div className="workspace-label">Workspace</div>
         <nav className="workspace-nav" aria-label="Main navigation">
-        <a className={!providerRoute && !stateRoute && !usersRoute ? "nav-active" : "nav-link"} href="#modules"><span aria-hidden="true">▦</span> Modules</a>
+        <a className={!providerRoute && !stateRoute && !usersRoute && !tokensRoute ? "nav-active" : "nav-link"} href="#modules"><span aria-hidden="true">▦</span> Modules</a>
         <a className={providerRoute ? "nav-active" : "nav-link"} href="#providers"><span aria-hidden="true">◇</span> Providers</a>
         <a className={stateRoute ? "nav-active" : "nav-link"} href="#states"><span aria-hidden="true">▤</span> States</a>
+        {identity.username && <a className={tokensRoute ? "nav-active" : "nav-link"} href="#tokens"><span aria-hidden="true">◇</span> Access tokens</a>}
         {canManageUsers && <a className={usersRoute ? "nav-active" : "nav-link"} href="#users"><span aria-hidden="true">♙</span> Users</a>}
         </nav>
         <div className="sidebar-bottom">
@@ -184,9 +187,9 @@ function App() {
         </div>
       </aside>
       <main className="main" id="main-content" tabIndex={-1}>
-        <header className="topbar"><span>Workspace <span className="crumb">/</span> {usersRoute ? "Users" : stateRoute ? "States" : providerRoute ? "Providers" : "Modules"}</span><span className="private-badge"><span className="status-dot" /> Private registry</span></header>
+        <header className="topbar"><span>Workspace <span className="crumb">/</span> {usersRoute ? "Users" : tokensRoute ? "Access tokens" : stateRoute ? "States" : providerRoute ? "Providers" : "Modules"}</span><span className="private-badge"><span className="status-dot" /> Private registry</span></header>
         <div className="content" id="modules">
-          {usersRoute ? canManageUsers ? <Suspense fallback={<p role="status">Loading users…</p>}><UsersArea /></Suspense> : <p className="error" role="alert">Only global administrators can manage users.</p> : stateRoute ? <Suspense fallback={<p role="status">Loading states…</p>}><StateArea identity={identity} /></Suspense> : providerRoute ? <Suspense fallback={<p role="status">Loading providers…</p>}><ProviderArea identity={identity} route={route} /></Suspense> : <>
+          {usersRoute ? canManageUsers ? <Suspense fallback={<p role="status">Loading users…</p>}><UsersArea /></Suspense> : <p className="error" role="alert">Only global administrators can manage users.</p> : tokensRoute ? <Suspense fallback={<p role="status">Loading tokens…</p>}><TokensArea /></Suspense> : stateRoute ? <Suspense fallback={<p role="status">Loading states…</p>}><StateArea identity={identity} /></Suspense> : providerRoute ? <Suspense fallback={<p role="status">Loading providers…</p>}><ProviderArea identity={identity} route={route} /></Suspense> : <>
           {!activeModule && route === "#modules" && <div className="page-heading">
             <div><p className="eyebrow">Your infrastructure library</p><h1>Modules</h1><p className="muted">A shared place for the building blocks your team trusts.</p></div>
             {identity.role !== "reader" && <button className="button primary" onClick={() => { setShowPublish(!showPublish); setError(""); }}>{showPublish ? "Cancel" : "+ Register module"}</button>}

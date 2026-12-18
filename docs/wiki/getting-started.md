@@ -53,7 +53,7 @@ permalink: /wiki/getting-started/
    docker compose up --build
    ```
 
-6. Open `https://registry.lan` and sign in with the administrator username and password. Terraform discovers modules and private providers at `tf.registry.lan`. The database, Git mirrors, and provider artifacts and signing key are stored in separate Compose volumes. `REGISTRY_TOKENS` is still required by the server configuration and can be used by automation; interactive Terraform users can sign in without a static token.
+6. Open `https://registry.lan` and sign in with the administrator username and password. Terraform and OpenTofu discover modules and private providers at `tf.registry.lan`. The database, Git mirrors, and provider artifacts and signing key are stored in separate Compose volumes. `REGISTRY_TOKENS` is still required by the server configuration; users can instead use interactive CLI login or [personal tokens for automation]({{ '/wiki/access/#personal-tokens-for-automation' | relative_url }}) without sharing a static token.
 
 Existing installations must add the two bootstrap variables to their `.env` before starting this version for the first time.
 

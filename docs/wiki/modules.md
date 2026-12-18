@@ -33,7 +33,7 @@ The equivalent API is `POST /api/v1/modules` with `namespace`, `name`, `provider
 
 ## Use a module
 
-Both clients require HTTPS service discovery. Use the local proxy and a trusted development CA.
+Both clients require HTTPS service discovery. Use the local proxy and a trusted development CA. For CI without a browser or CLI login, follow [Personal tokens for automation]({{ '/wiki/access/#personal-tokens-for-automation' | relative_url }}), then configure Git credentials below.
 
 <!-- client:terraform -->
 ### Terraform
@@ -49,13 +49,21 @@ Confirm the prompt, sign in to the web application, and authorize Terraform. Ter
 <!-- client:opentofu -->
 ### OpenTofu
 
-For now, use a configured static token rather than relying on an unverified interactive login:
+Sign in to ModRack:
+
+```sh
+tofu login tf.registry.lan
+```
+
+Confirm the prompt, sign in to the web application, and authorize the CLI. OpenTofu saves the token in its local credentials file; protect it. Sign in again after the token expires.
+
+OpenTofu uses this login for the registry and remote state, but the included Git helper cannot read OpenTofu's login credentials. To download modules, configure a separate Git helper or supply a personal or static registry token to the included helper:
 
 ```sh
 export TF_TOKEN_tf_registry_lan="$REGISTRY_TOKEN"
 ```
 
-Provide `REGISTRY_TOKEN` securely from a configured registry grant. This environment variable is also used by the Git credential helper. Keep the token private.
+Provide `REGISTRY_TOKEN` securely from a [personal token]({{ '/wiki/access/#personal-tokens-for-automation' | relative_url }}) or a configured registry grant. When set, this environment variable also takes precedence over OpenTofu's saved login token for that host, so CLI access uses that token's permissions.
 
 <!-- client:end -->
 
@@ -67,11 +75,11 @@ Git is a separate process and does not automatically use the CLI's credentials. 
 
 The installer requires Go, builds `bin/git-credential-tfplatform`, and configures Git only for `https://tf.registry.lan`. It refuses to overwrite an existing host-specific helper. For this host, it resets the inherited Git helper list so other helpers do not supply a different credential; other hosts are unaffected. Re-run the installer if the binary is removed. If the checkout moves, remove or update the old host-specific Git configuration before reinstalling.
 
-The helper reads the token from `TF_TOKEN_tf_registry_lan` if set, otherwise from the default Terraform login file `~/.terraform.d/credentials.tfrc.json`. It does not read OpenTofu's login credentials; OpenTofu users should set the environment variable above or configure a separate Git helper. It passes the token to Git only for the configured HTTPS host, does not create another token copy, and does not modify Terraform credentials on Git's `store` or `erase` actions. Run `terraform login tf.registry.lan` again when a Terraform login token expires. Revoking the token also blocks its use for Git.
+The helper reads the token from `TF_TOKEN_tf_registry_lan` if set, otherwise from the default Terraform login file `~/.terraform.d/credentials.tfrc.json`. It does not read OpenTofu's login credentials; OpenTofu users should set the environment variable above or configure a separate Git helper. It passes the token to Git only for the configured HTTPS host, does not create another token copy, and does not modify Terraform credentials on Git's `store` or `erase` actions. Run the corresponding client login command again when a login token expires. Revoking the token also blocks its use for Git.
 
 The helper does not read manually configured `credentials` blocks or Terraform external credential helpers. For those configurations, use a host-specific `TF_TOKEN_` variable or configure another Git credential helper. Never put tokens in Git URLs, command-line arguments, or committed files.
 
-For CI or other non-interactive use, provide a configured static token via Terraform's environment-variable convention instead:
+For CI or other non-interactive use, provide a [personal token]({{ '/wiki/access/#personal-tokens-for-automation' | relative_url }}) or configured static token via the clients' environment-variable convention:
 
 ```sh
 export TF_TOKEN_tf_registry_lan="$REGISTRY_TOKEN"
@@ -112,7 +120,7 @@ Run `terraform login tf.registry.lan:8443`, or add the following credentials blo
 <!-- client:opentofu -->
 ### OpenTofu
 
-Add the following credentials block to a protected OpenTofu CLI configuration file (normally `~/.tofurc` on Linux/macOS).
+Run `tofu login tf.registry.lan:8443`, or add the following credentials block to a protected OpenTofu CLI configuration file (normally `~/.tofurc` on Linux/macOS).
 
 <!-- client:end -->
 

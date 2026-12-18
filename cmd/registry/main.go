@@ -145,7 +145,7 @@ func run() error {
 		addr = "127.0.0.1:8080"
 	}
 	srv := &http.Server{
-		Addr: addr, Handler: registry.Server{Store: store, Auth: authenticator, Sessions: sessions, Users: identityStore, TerraformAuth: identityStore, Git: cache, GitCache: cache, GitBackend: gitBackend, StaticDir: os.Getenv("STATIC_DIR"), ModuleRegistryHost: host, Providers: &providers, ProviderArtifacts: artifacts, ProviderSigningKey: signingKey, ProviderGrantKey: grantKey, States: states}.Routes(),
+		Addr: addr, Handler: registry.Server{Store: store, Auth: authenticator, Sessions: sessions, Users: identityStore, TerraformAuth: identityStore, PersonalTokens: identityStore, Git: cache, GitCache: cache, GitBackend: gitBackend, StaticDir: os.Getenv("STATIC_DIR"), ModuleRegistryHost: host, Providers: &providers, ProviderArtifacts: artifacts, ProviderSigningKey: signingKey, ProviderGrantKey: grantKey, States: states}.Routes(),
 		ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 5 * time.Minute, WriteTimeout: 6 * time.Minute, IdleTimeout: 60 * time.Second,
 	}
 

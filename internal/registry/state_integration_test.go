@@ -20,12 +20,16 @@ import (
 )
 
 func TestTerraformRemoteState(t *testing.T) {
-	for _, cli := range []string{"terraform", "tofu"} {
-		t.Run(cli, func(t *testing.T) { testRemoteState(t, cli) })
+	for _, spec := range []struct {
+		name, cli string
+		static    bool
+		personal  bool
+	}{{"terraform", "terraform", false, false}, {"tofu", "tofu", false, false}, {"tofu-static", "tofu", true, false}, {"tofu-personal", "tofu", false, true}, {"terraform-personal", "terraform", false, true}} {
+		t.Run(spec.name, func(t *testing.T) { testRemoteState(t, spec.cli, spec.static, spec.personal) })
 	}
 }
 
-func testRemoteState(t *testing.T, cli string) {
+func testRemoteState(t *testing.T, cli string, static, personal bool) {
 	t.Helper()
 	dsn := os.Getenv("TFPLATFORM_TEST_DATABASE_URL")
 	if dsn == "" {
@@ -63,6 +67,21 @@ func testRemoteState(t *testing.T, cli string) {
 	token := strings.Repeat("o", 43)
 	tokenHash := sha256.Sum256([]byte(token))
 	oauth := &fakeTerraformStore{codes: map[[32]byte]fakeCode{}, tokens: map[[32]byte]string{tokenHash: "state-user"}}
+	identityStore := auth.Postgres{Pool: pool}
+	var personalStore auth.PersonalTokenStore
+	if personal {
+		if err := identityStore.Migrate(ctx); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := pool.Exec(ctx, `INSERT INTO registry_users(username,role,namespace) VALUES ('state-user','publisher','team')`); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := identityStore.CreatePersonalToken(ctx, "state-token", tokenHash, "state-user", "CI", time.Now().Add(time.Hour)); err != nil {
+			t.Fatal(err)
+		}
+		delete(oauth.tokens, tokenHash)
+		personalStore = identityStore
+	}
 	reader := strings.Repeat("r", 40)
 	other := strings.Repeat("x", 40)
 	peer := strings.Repeat("p", 40)
@@ -72,7 +91,7 @@ func testRemoteState(t *testing.T, cli string) {
 	}
 	server := httptest.NewUnstartedServer(nil)
 	host := server.Listener.Addr().String()
-	server.Config.Handler = Server{Store: &memoryStore{}, Auth: authenticator, TerraformAuth: oauth, States: store, ModuleRegistryHost: host}.Routes()
+	server.Config.Handler = Server{Store: &memoryStore{}, Auth: authenticator, TerraformAuth: oauth, PersonalTokens: personalStore, States: store, ModuleRegistryHost: host}.Routes()
 	server.StartTLS()
 	defer server.Close()
 	root := t.TempDir()
@@ -100,7 +119,11 @@ resource "terraform_data" "example" { input = "sample" }
 		command.Env = []string{"PATH=" + os.Getenv("PATH"), "HOME=" + root, "SSL_CERT_FILE=" + filepath.Join(root, "ca.pem"),
 			"CHECKPOINT_DISABLE=1"}
 		if cli == "tofu" {
-			command.Env = append(command.Env, "TF_TOKEN_"+strings.ReplaceAll(host, ".", "_")+"="+peer)
+			credential := token
+			if static {
+				credential = peer
+			}
+			command.Env = append(command.Env, "TF_TOKEN_"+strings.ReplaceAll(host, ".", "_")+"="+credential)
 		} else {
 			command.Env = append(command.Env, "TF_CLI_CONFIG_FILE="+filepath.Join(root, "terraform.rc"))
 		}
@@ -119,6 +142,20 @@ resource "terraform_data" "example" { input = "sample" }
 	if err != nil || item.Locked || !item.HasState {
 		t.Fatalf("state workspace: %+v %v", item, err)
 	}
+	expectedClient := "terraform-compatible"
+	if cli == "tofu" {
+		expectedClient = "opentofu"
+	}
+	if item.Client != expectedClient {
+		t.Fatalf("reported writer = %q, want %q", item.Client, expectedClient)
+	}
+	expectedCreator := "state-user"
+	if static {
+		expectedCreator = ""
+	}
+	if item.CreatedBy != expectedCreator {
+		t.Fatalf("creator = %q, want %q", item.CreatedBy, expectedCreator)
+	}
 	first, err := store.Current(ctx, item.ID)
 	if err != nil {
 		t.Fatal(err)
@@ -132,6 +169,10 @@ resource "terraform_data" "example" { input = "sample" }
 	current, err := store.Current(ctx, item.ID)
 	if err != nil || current.ID == first.ID || current.Serial <= first.Serial {
 		t.Fatalf("new state version: %+v %v", current, err)
+	}
+	item, err = store.Get(ctx, "team", "example")
+	if err != nil || item.CreatedBy != expectedCreator {
+		t.Fatalf("creator changed after update: %+v %v", item, err)
 	}
 	client := server.Client()
 	call := func(method, path, bearer string) int {
@@ -171,7 +212,12 @@ resource "terraform_data" "example" { input = "sample" }
 			t.Fatalf("%s %s = %d, want %d", spec.method, spec.path, got, spec.want)
 		}
 	}
-	if err := oauth.RevokeTerraformTokens(ctx, "state-user"); err != nil {
+	if personal {
+		err = identityStore.RevokePersonalToken(ctx, "state-user", "state-token")
+	} else {
+		err = oauth.RevokeTerraformTokens(ctx, "state-user")
+	}
+	if err != nil {
 		t.Fatal(err)
 	}
 	if got := call("GET", base+"/current-state-version", token); got != 401 {

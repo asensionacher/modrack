@@ -23,13 +23,14 @@ import (
 )
 
 type Server struct {
-	Store         catalog.Store
-	Auth          *auth.Authenticator
-	Sessions      *auth.Sessions
-	Users         auth.UserStore
-	TerraformAuth auth.TerraformStore
-	GitCache      GitCache
-	Git           interface {
+	Store          catalog.Store
+	Auth           *auth.Authenticator
+	Sessions       *auth.Sessions
+	Users          auth.UserStore
+	TerraformAuth  auth.TerraformStore
+	PersonalTokens auth.PersonalTokenStore
+	GitCache       GitCache
+	Git            interface {
 		Tags(context.Context, string) ([]catalog.Tag, error)
 	}
 	StaticDir          string
@@ -66,6 +67,11 @@ func (s Server) Routes() http.Handler {
 	if s.Sessions != nil {
 		r.Post("/api/v1/session", s.login)
 		r.Delete("/api/v1/session", s.logout)
+		if s.PersonalTokens != nil {
+			r.Get("/api/v1/personal-tokens", s.listPersonalTokens)
+			r.Post("/api/v1/personal-tokens", s.createPersonalToken)
+			r.Delete("/api/v1/personal-tokens/{id}", s.revokePersonalToken)
+		}
 		if s.TerraformAuth != nil {
 			r.Get("/oauth/authorize", s.terraformAuthorizePage)
 			r.Post("/api/v1/terraform/authorize", s.terraformAuthorize)
@@ -83,6 +89,11 @@ func (s Server) Routes() http.Handler {
 		r.Get("/api/v1/modules", s.list)
 		if s.States != nil {
 			r.Get("/api/v1/states", s.stateList)
+			r.Get("/api/v1/states/{id}/content", s.managedStateDownload)
+			r.Put("/api/v1/states/{id}/content", s.managedStateUpdate)
+			r.Delete("/api/v1/states/{id}", s.managedStateDelete)
+			r.Delete("/api/v1/states/{id}/purge", s.managedStatePurge)
+			r.Post("/api/v1/states/{id}/restore", s.managedStateRestore)
 		}
 		r.Post("/api/v1/modules", s.publish)
 		r.Delete("/api/v1/modules/{namespace}/{name}/{provider}", s.deleteModule)
@@ -150,16 +161,31 @@ func (s Server) authenticate(allowSession bool) func(http.Handler) http.Handler 
 }
 
 func (s Server) authenticateBearer(r *http.Request, allowTerraformToken bool) (auth.Identity, bool) {
-	id, ok := s.Auth.Authenticate(r)
-	if !ok && allowTerraformToken && s.TerraformAuth != nil && strings.HasPrefix(r.Header.Get("Authorization"), "Bearer ") {
-		token := strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer ")
-		if len(token) == 43 {
-			var err error
-			id, err = s.TerraformAuth.FindTerraformToken(r.Context(), sha256.Sum256([]byte(token)))
-			ok = err == nil
-		}
+	header := r.Header.Get("Authorization")
+	if !strings.HasPrefix(header, "Bearer ") {
+		return auth.Identity{}, false
+	}
+	token := strings.TrimPrefix(header, "Bearer ")
+	hash := sha256.Sum256([]byte(token))
+	id, ok := s.Auth.AuthenticateHash(hash)
+	if !ok && len(token) == 43 {
+		return s.authenticateUserTokenHash(r.Context(), hash, allowTerraformToken)
 	}
 	return id, ok
+}
+
+func (s Server) authenticateUserTokenHash(ctx context.Context, hash [32]byte, allowTerraformToken bool) (auth.Identity, bool) {
+	if s.PersonalTokens != nil {
+		if id, err := s.PersonalTokens.FindPersonalToken(ctx, hash); err == nil {
+			return id, true
+		}
+	}
+	if allowTerraformToken && s.TerraformAuth != nil {
+		if id, err := s.TerraformAuth.FindTerraformToken(ctx, hash); err == nil {
+			return id, true
+		}
+	}
+	return auth.Identity{}, false
 }
 
 func (s Server) login(w http.ResponseWriter, r *http.Request) {

@@ -17,6 +17,6 @@ permalink: /wiki/architecture/
 - `web` contains the React dashboard. `cmd/registry` composes the services and serves the production frontend.
 - `deploy/nginx` contains the host-based development TLS proxy; `scripts/generate-dev-certs.sh` creates its local CA and certificate.
 
-`/.well-known/terraform.json` advertises `modules.v1`, `providers.v1`, and `login.v1`. Terraform login uses an OAuth 2.0 authorization code with S256 PKCE, a short-lived single-use code, and a loopback callback. The authorization flow uses the existing browser session rather than the password provider, so a future SSO provider can establish that session without changing Terraform login. Terraform CLI does not automatically refresh expired OAuth tokens.
+`/.well-known/terraform.json` advertises `modules.v1`, `providers.v1`, and `login.v1`. Terraform and OpenTofu login use an OAuth 2.0 authorization code with S256 PKCE, a short-lived single-use code, and a loopback callback. The authorization flow uses the existing browser session rather than the password provider, so a future SSO provider can establish that session without changing CLI login. Expired OAuth tokens require signing in again.
 
 Git providers, credential backends, and artifact resolvers can be added behind their own interfaces without coupling them to the registry protocol. Future state services should remain separate domain packages and reuse authentication and authorization where appropriate.

@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/pem"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -22,6 +23,18 @@ import (
 	"github.com/asensionacher/tfplatform/internal/catalog"
 	"github.com/asensionacher/tfplatform/internal/gitsource"
 )
+
+type gitPersonalTokenStore struct {
+	auth.PersonalTokenStore
+	hash [32]byte
+}
+
+func (s gitPersonalTokenStore) FindPersonalToken(_ context.Context, hash [32]byte) (auth.Identity, error) {
+	if hash == s.hash {
+		return auth.Identity{Username: "alice", Role: "reader", Namespace: "team"}, nil
+	}
+	return auth.Identity{}, errors.New("not found")
+}
 
 func TestPublishedGitDownload(t *testing.T) {
 	dir := t.TempDir()
@@ -88,10 +101,12 @@ func TestPublishedGitDownload(t *testing.T) {
 	}
 	oauthToken := strings.Repeat("x", 43)
 	oauth := &fakeTerraformStore{codes: make(map[[32]byte]fakeCode), tokens: map[[32]byte]string{sha256.Sum256([]byte(oauthToken)): "alice"}}
+	personalToken := strings.Repeat("p", 43)
+	personal := gitPersonalTokenStore{hash: sha256.Sum256([]byte(personalToken))}
 	version := catalog.Version{Namespace: "team", Name: "network", Provider: "aws", Version: "1.0.0", Repository: repository, Commit: published}
 	store := &memoryStore{items: []catalog.Version{version}}
 	server := httptest.NewUnstartedServer(nil)
-	server.Config.Handler = Server{Store: store, Auth: authenticator, TerraformAuth: oauth, GitCache: cache,
+	server.Config.Handler = Server{Store: store, Auth: authenticator, TerraformAuth: oauth, PersonalTokens: personal, GitCache: cache,
 		GitBackend: backend, ModuleRegistryHost: server.Listener.Addr().String()}.Routes()
 	server.StartTLS()
 	defer server.Close()
@@ -125,6 +140,7 @@ func TestPublishedGitDownload(t *testing.T) {
 		{"/git/team/network/aws/1.0.0.git/info/refs?service=git-receive-pack", "token", token, 404},
 		{path, "token", token, 200},
 		{path, "token", oauthToken, 200},
+		{path, "token", personalToken, 200},
 	} {
 		res := get(test.path, test.user, test.password)
 		if res.StatusCode != test.status {
@@ -174,10 +190,10 @@ func TestPublishedGitDownload(t *testing.T) {
 		}
 		cmd := exec.Command("git", "credential", "fill")
 		cmd.Env = []string{"PATH=" + os.Getenv("PATH"), "HOME=" + workdir, "GIT_CONFIG_GLOBAL=" + config,
-			"GIT_CONFIG_NOSYSTEM=1", "GIT_TERMINAL_PROMPT=0", "TF_TOKEN_tf_registry_lan=" + token}
+			"GIT_CONFIG_NOSYSTEM=1", "GIT_TERMINAL_PROMPT=0", "TF_TOKEN_tf_registry_lan=" + personalToken}
 		cmd.Stdin = strings.NewReader("protocol=https\nhost=tf.registry.lan\n\n")
 		output, err := cmd.Output()
-		if err != nil || !strings.Contains(string(output), "password="+token) {
+		if err != nil || !strings.Contains(string(output), "password="+personalToken) {
 			t.Fatalf("Git credential helper did not return the configured token: %v", err)
 		}
 	})
@@ -201,7 +217,7 @@ func TestPublishedGitDownload(t *testing.T) {
 				t.Fatal(err)
 			}
 			// Git's shell may discard environment variables whose names contain a port.
-			write(".terraform.d/credentials.tfrc.json", fmt.Sprintf(`{"credentials":{%q:{"token":%q}}}`, registryHost, token))
+			write(".terraform.d/credentials.tfrc.json", fmt.Sprintf(`{"credentials":{%q:{"token":%q}}}`, registryHost, personalToken))
 			ctx, cancel := context.WithTimeout(t.Context(), 90*time.Second)
 			defer cancel()
 			cmd := exec.CommandContext(ctx, binary, "init", "-input=false", "-no-color")
@@ -209,7 +225,7 @@ func TestPublishedGitDownload(t *testing.T) {
 			cmd.Env = []string{
 				"PATH=" + os.Getenv("PATH"), "HOME=" + workdir,
 				"SSL_CERT_FILE=" + registryCA, "GIT_SSL_CAINFO=" + registryCA,
-				"TF_TOKEN_" + strings.ReplaceAll(registryHost, ".", "_") + "=" + token,
+				"TF_TOKEN_" + strings.ReplaceAll(registryHost, ".", "_") + "=" + personalToken,
 				"GIT_CONFIG_GLOBAL=" + filepath.Join(workdir, "gitconfig"), "GIT_CONFIG_NOSYSTEM=1",
 				"GIT_TERMINAL_PROMPT=0", "CHECKPOINT_DISABLE=1",
 			}
@@ -218,7 +234,7 @@ func TestPublishedGitDownload(t *testing.T) {
 			credential.Env = cmd.Env
 			credential.Stdin = strings.NewReader("protocol=https\nhost=" + registryHost + "\n\n")
 			credentialOutput, credentialErr := credential.Output()
-			if credentialErr != nil || !strings.Contains(string(credentialOutput), "password="+token) {
+			if credentialErr != nil || !strings.Contains(string(credentialOutput), "password="+personalToken) {
 				t.Fatalf("Git credential helper did not return the configured token: %v", credentialErr)
 			}
 			if output, err := cmd.CombinedOutput(); err != nil {

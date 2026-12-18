@@ -9,6 +9,8 @@ permalink: /wiki/remote-state/
 
 ## Configure a backend
 
+For non-interactive jobs, use a [personal token]({{ '/wiki/access/#personal-tokens-for-automation' | relative_url }}) instead of the interactive login shown below.
+
 <!-- client:terraform -->
 ### Terraform
 
@@ -17,7 +19,7 @@ Sign in with `terraform login tf.registry.lan`, then configure the backend below
 <!-- client:opentofu -->
 ### OpenTofu
 
-Configure a static token using `TF_TOKEN_tf_registry_lan` as described in [Use a module]({{ '/wiki/modules/#use-a-module' | relative_url }}), then configure the backend below.
+Sign in with `tofu login tf.registry.lan`, then configure the backend below. Module downloads require additional Git credentials; see [Use a module]({{ '/wiki/modules/#use-a-module' | relative_url }}).
 
 <!-- client:end -->
 
@@ -51,7 +53,13 @@ tofu init
 
 <!-- client:end -->
 
-The web application's **States** page lists accessible workspaces and their lock status; it does not display state contents. Readers can retrieve the complete state, including secrets, but cannot create, lock, or change it. A Reader running a read-only plan must explicitly use `-lock=false`.
+The web application's **States** page lists accessible workspaces and their lock status. Publishers and Admins can download a state, edit its JSON, or upload a replacement. Editing retains the prior version, requires the same lineage and a higher serial, and fails if the workspace is locked or the state has changed since the editor was opened. Download a backup before editing. Deleting a workspace is recoverable: its state and history remain in the database, and a Publisher or Admin can restore it. A deleted workspace cannot be used by CLI clients until restored. Publishers and Admins can also permanently delete a deleted workspace and all its stored versions; this cannot be undone through ModRack and does not delete the infrastructure. Database backups and logs can still contain copies; this is not secure erasure.
+
+The page also shows the last writer when it can be inferred from the client request. This is a reported identifier, not proof: Terraform's shared `go-tfe` client is shown as **Terraform-compatible**, while older, manually edited, and unrecognized states are **Unknown**. The state file's `terraform_version` alone cannot distinguish Terraform from OpenTofu.
+
+For states created after this feature is enabled, the page also shows the user who saved the first state version. Use an interactive login or a [personal token]({{ '/wiki/access/#personal-tokens-for-automation' | relative_url }}) to associate that write with your account. Existing states and states created with static tokens that are not associated with a user show **Unknown**. The first state writer can differ from the user who created the empty workspace; subsequent writes, edits, and restoration do not change the recorded creator.
+
+Readers can still retrieve the complete state through the CLI, including secrets, but cannot use the management controls or create, lock, or change state. A Reader running a read-only plan must explicitly use `-lock=false`.
 
 The backend uses a limited Terraform Enterprise-compatible API for local execution and named workspaces; it does not implement remote runs or the complete HCP Terraform API. State writes require a lock owned by the same token; `-lock=false` cannot be used to write state. Lock contention is rejected atomically. A Publisher or Admin can recover an abandoned lock, but only after confirming no operation is still running:
 

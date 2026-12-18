@@ -53,6 +53,9 @@ func TestStoreLockingAndVersionIntegrity(t *testing.T) {
 	if err != nil || again.ID != w.ID {
 		t.Fatalf("concurrent-safe creation: %+v %v", again, err)
 	}
+	if w.CreatedBy != "" {
+		t.Fatalf("empty workspace has a creator: %q", w.CreatedBy)
+	}
 	owner, other := [32]byte{1}, [32]byte{2}
 	var wg sync.WaitGroup
 	results := make(chan error, 16)
@@ -83,30 +86,34 @@ func TestStoreLockingAndVersionIntegrity(t *testing.T) {
 		return Version{Lineage: lineage, Serial: serial, MD5: hex.EncodeToString(sum[:]), Contents: contents}
 	}
 	v1 := makeVersion("abc", 1)
-	if _, err := store.Save(ctx, w.ID, other, v1, true); !errors.Is(err, ErrLocked) {
+	if _, err := store.Save(ctx, w.ID, other, v1, true, "mallory"); !errors.Is(err, ErrLocked) {
 		t.Fatalf("wrong owner wrote state: %v", err)
 	}
-	first, err := store.Save(ctx, w.ID, owner, v1, false)
+	first, err := store.Save(ctx, w.ID, owner, v1, false, "alice")
 	if err != nil {
 		t.Fatal(err)
 	}
-	retry, err := store.Save(ctx, w.ID, owner, v1, false)
+	retry, err := store.Save(ctx, w.ID, owner, v1, false, "bob")
 	if err != nil || retry.ID != first.ID {
 		t.Fatalf("idempotent retry: %+v %v", retry, err)
 	}
 	for _, invalid := range []Version{makeVersion("abc", 0), makeVersion("different", 2)} {
-		if _, err := store.Save(ctx, w.ID, owner, invalid, false); !errors.Is(err, ErrConflict) {
+		if _, err := store.Save(ctx, w.ID, owner, invalid, false, "bob"); !errors.Is(err, ErrConflict) {
 			t.Fatalf("conflicting state accepted: %v", err)
 		}
 	}
 	corrupt := makeVersion("abc", 2)
 	corrupt.MD5 = strings.Repeat("0", 32)
-	if _, err := store.Save(ctx, w.ID, owner, corrupt, false); !errors.Is(err, ErrInvalid) {
+	if _, err := store.Save(ctx, w.ID, owner, corrupt, false, "bob"); !errors.Is(err, ErrInvalid) {
 		t.Fatalf("incorrect checksum accepted: %v", err)
 	}
-	second, err := store.Save(ctx, w.ID, owner, makeVersion("abc", 2), false)
+	second, err := store.Save(ctx, w.ID, owner, makeVersion("abc", 2), false, "bob")
 	if err != nil || second.ID == first.ID {
 		t.Fatalf("new version: %+v %v", second, err)
+	}
+	created, err := store.Get(ctx, "team", "example")
+	if err != nil || created.CreatedBy != "alice" {
+		t.Fatalf("first writer was not preserved: %+v %v", created, err)
 	}
 	old, err := store.Version(ctx, w.ID, first.ID)
 	if err != nil || old.Serial != 1 {
@@ -118,7 +125,7 @@ func TestStoreLockingAndVersionIntegrity(t *testing.T) {
 	if _, err := store.Unlock(ctx, w.ID, owner, false); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := store.Save(ctx, w.ID, owner, makeVersion("abc", 3), false); !errors.Is(err, ErrLocked) {
+	if _, err := store.Save(ctx, w.ID, owner, makeVersion("abc", 3), false, "bob"); !errors.Is(err, ErrLocked) {
 		t.Fatalf("unlocked write accepted: %v", err)
 	}
 	if err := store.Migrate(ctx); err != nil {
@@ -127,5 +134,52 @@ func TestStoreLockingAndVersionIntegrity(t *testing.T) {
 	current, err := store.Current(ctx, w.ID)
 	if err != nil || current.ID != second.ID {
 		t.Fatalf("state did not persist across migration: %+v %v", current, err)
+	}
+	if err := store.SetDeleted(ctx, w.ID, true); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.SetDeleted(ctx, w.ID, false); err != nil {
+		t.Fatal(err)
+	}
+	created, err = store.Get(ctx, "team", "example")
+	if err != nil || created.CreatedBy != "alice" {
+		t.Fatalf("restoring changed creator: %+v %v", created, err)
+	}
+	if _, err := pool.Exec(ctx, `ALTER TABLE state_workspaces DROP COLUMN created_by`); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.Migrate(ctx); err != nil {
+		t.Fatal(err)
+	}
+	created, err = store.Get(ctx, "team", "example")
+	if err != nil || created.CreatedBy != "" {
+		t.Fatalf("legacy state should have unknown creator: %+v %v", created, err)
+	}
+	if _, err := store.Lock(ctx, w.ID, owner); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.Save(ctx, w.ID, owner, makeVersion("abc", 3), false, "bob"); err != nil {
+		t.Fatal(err)
+	}
+	created, err = store.Get(ctx, "team", "example")
+	if err != nil || created.CreatedBy != "" {
+		t.Fatalf("later writer incorrectly claimed legacy state: %+v %v", created, err)
+	}
+	unknown, err := store.Create(ctx, "team", "anonymous")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.Lock(ctx, unknown.ID, owner); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.Save(ctx, unknown.ID, owner, makeVersion("anonymous", 1), false, ""); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.Save(ctx, unknown.ID, owner, makeVersion("anonymous", 2), false, "bob"); err != nil {
+		t.Fatal(err)
+	}
+	unknown, err = store.Get(ctx, "team", "anonymous")
+	if err != nil || unknown.CreatedBy != "" {
+		t.Fatalf("later writer incorrectly claimed anonymous state: %+v %v", unknown, err)
 	}
 }

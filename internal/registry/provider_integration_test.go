@@ -96,13 +96,29 @@ func testProviderCLIIntegration(t *testing.T, cli string) {
 	oauthToken := strings.Repeat("o", 43)
 	oauthHash := sha256.Sum256([]byte(oauthToken))
 	oauth := &fakeTerraformStore{codes: map[[32]byte]fakeCode{}, tokens: map[[32]byte]string{oauthHash: "provider-test"}}
+	identityStore := auth.Postgres{Pool: pool}
+	if err := identityStore.Migrate(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := pool.Exec(ctx, `INSERT INTO registry_users(username,role,namespace) VALUES ('provider-test','admin','*')`); err != nil {
+		t.Fatal(err)
+	}
+	personalToken := strings.Repeat("u", 43)
+	expiringToken := strings.Repeat("e", 43)
+	cliToken := strings.Repeat("c", 43)
+	for id, secret := range map[string]string{"revoked": personalToken, "expired": expiringToken, "cli": cliToken} {
+		hash := sha256.Sum256([]byte(secret))
+		if _, err := identityStore.CreatePersonalToken(ctx, id, hash, "provider-test", id, time.Now().Add(time.Hour)); err != nil {
+			t.Fatal(err)
+		}
+	}
 	authenticator, err := auth.New(`[{"token":"` + token + `","role":"admin","namespace":"*"},{"token":"` + reader + `","role":"reader","namespace":"team"},{"token":"` + publisher + `","role":"publisher","namespace":"team"}]`)
 	if err != nil {
 		t.Fatal(err)
 	}
 	server := httptest.NewUnstartedServer(nil)
 	host := server.Listener.Addr().String()
-	server.Config.Handler = Server{Auth: authenticator, TerraformAuth: oauth, Store: &memoryStore{}, Git: fakeGit{}, GitCache: &fakeGitCache{},
+	server.Config.Handler = Server{Auth: authenticator, TerraformAuth: oauth, PersonalTokens: identityStore, Store: &memoryStore{}, Git: fakeGit{}, GitCache: &fakeGitCache{},
 		Providers: store, ProviderArtifacts: artifacts, ProviderSigningKey: key, ProviderGrantKey: [32]byte{1, 2, 3}, ModuleRegistryHost: host}.Routes()
 	server.StartTLS()
 	defer server.Close()
@@ -250,6 +266,45 @@ func testProviderCLIIntegration(t *testing.T, cli string) {
 		t.Fatal(err)
 	}
 	expect(response, 404)
+	for _, spec := range []struct {
+		id, token string
+		expire    bool
+	}{{"revoked", personalToken, false}, {"expired", expiringToken, true}} {
+		req, err := http.NewRequest("GET", server.URL+"/v1/providers/team/random/0.0.1/download/"+runtime.GOOS+"/"+runtime.GOARCH, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		req.Header.Set("Authorization", "Bearer "+spec.token)
+		response, err := client.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var personalMetadata struct {
+			DownloadURL string `json:"download_url"`
+		}
+		if response.StatusCode != 200 || json.NewDecoder(response.Body).Decode(&personalMetadata) != nil {
+			t.Fatal("personal token could not resolve a package")
+		}
+		response.Body.Close()
+		response, err = client.Get(personalMetadata.DownloadURL)
+		if err != nil {
+			t.Fatal(err)
+		}
+		expect(response, 200)
+		if spec.expire {
+			_, err = pool.Exec(ctx, `UPDATE personal_access_tokens SET expires_at=now()-interval '1 second' WHERE id=$1`, spec.id)
+		} else {
+			err = identityStore.RevokePersonalToken(ctx, "provider-test", spec.id)
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+		response, err = client.Get(personalMetadata.DownloadURL)
+		if err != nil {
+			t.Fatal(err)
+		}
+		expect(response, 404)
+	}
 	parts := strings.Split(metadata.DownloadURL, "/")
 	payload := strings.Split(parts[len(parts)-2], ".")[0]
 	decoded, err := base64.RawURLEncoding.DecodeString(payload)
@@ -274,7 +329,7 @@ func testProviderCLIIntegration(t *testing.T, cli string) {
 		if err := os.Mkdir(dir, 0700); err != nil {
 			t.Fatal(err)
 		}
-		config := fmt.Sprintf("credentials %q { token = %q }\n%s\n", host, token, installation)
+		config := fmt.Sprintf("credentials %q { token = %q }\n%s\n", host, cliToken, installation)
 		if err := os.WriteFile(filepath.Join(dir, "terraform.rc"), []byte(config), 0600); err != nil {
 			t.Fatal(err)
 		}

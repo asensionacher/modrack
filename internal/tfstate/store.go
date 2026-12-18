@@ -35,6 +35,10 @@ type Workspace struct {
 	Locked    bool      `json:"locked"`
 	UpdatedAt time.Time `json:"updated_at"`
 	HasState  bool      `json:"has_state"`
+	Deleted   bool      `json:"deleted"`
+	Client    string    `json:"client"`
+	VersionID string    `json:"version_id,omitempty"`
+	CreatedBy string    `json:"created_by,omitempty"`
 }
 
 type Version struct {
@@ -43,6 +47,7 @@ type Version struct {
 	Serial   int64
 	MD5      string
 	Contents []byte
+	Client   string
 }
 
 func ValidName(name string) bool { return namePattern.MatchString(name) }
@@ -61,6 +66,9 @@ CREATE TABLE IF NOT EXISTS state_versions (
  created_at timestamptz NOT NULL DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS state_versions_workspace ON state_versions(workspace_id,created_at DESC);
+ALTER TABLE state_workspaces ADD COLUMN IF NOT EXISTS deleted_at timestamptz;
+ALTER TABLE state_workspaces ADD COLUMN IF NOT EXISTS created_by text;
+ALTER TABLE state_versions ADD COLUMN IF NOT EXISTS client text NOT NULL DEFAULT 'unknown';
 `)
 	return err
 }
@@ -75,14 +83,16 @@ func newID(prefix string) (string, error) {
 
 func scanWorkspace(row pgx.Row) (Workspace, error) {
 	var w Workspace
-	err := row.Scan(&w.ID, &w.Namespace, &w.Name, &w.Locked, &w.UpdatedAt, &w.HasState)
+	err := row.Scan(&w.ID, &w.Namespace, &w.Name, &w.Locked, &w.UpdatedAt, &w.HasState, &w.Deleted, &w.Client, &w.VersionID, &w.CreatedBy)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return Workspace{}, ErrNotFound
 	}
 	return w, err
 }
 
-const workspaceFields = `id,namespace,name,lock_owner IS NOT NULL,updated_at,current_version IS NOT NULL`
+const workspaceFields = `id,namespace,name,lock_owner IS NOT NULL,updated_at,current_version IS NOT NULL,
+ deleted_at IS NOT NULL,COALESCE((SELECT client FROM state_versions WHERE id=state_workspaces.current_version),'unknown'),
+ COALESCE(current_version,''),COALESCE(created_by,'')`
 
 func (s Store) Create(ctx context.Context, namespace, name string) (Workspace, error) {
 	if !ValidName(namespace) || !ValidName(name) {
@@ -93,19 +103,19 @@ func (s Store) Create(ctx context.Context, namespace, name string) (Workspace, e
 		return Workspace{}, err
 	}
 	return scanWorkspace(s.Pool.QueryRow(ctx, `INSERT INTO state_workspaces(id,namespace,name) VALUES($1,$2,$3)
- ON CONFLICT(namespace,name) DO UPDATE SET name=EXCLUDED.name RETURNING `+workspaceFields, id, namespace, name))
+ ON CONFLICT(namespace,name) DO UPDATE SET name=EXCLUDED.name WHERE state_workspaces.deleted_at IS NULL RETURNING `+workspaceFields, id, namespace, name))
 }
 
 func (s Store) Get(ctx context.Context, namespace, name string) (Workspace, error) {
-	return scanWorkspace(s.Pool.QueryRow(ctx, `SELECT `+workspaceFields+` FROM state_workspaces WHERE namespace=$1 AND name=$2`, namespace, name))
+	return scanWorkspace(s.Pool.QueryRow(ctx, `SELECT `+workspaceFields+` FROM state_workspaces WHERE namespace=$1 AND name=$2 AND deleted_at IS NULL`, namespace, name))
 }
 
 func (s Store) GetID(ctx context.Context, id string) (Workspace, error) {
-	return scanWorkspace(s.Pool.QueryRow(ctx, `SELECT `+workspaceFields+` FROM state_workspaces WHERE id=$1`, id))
+	return scanWorkspace(s.Pool.QueryRow(ctx, `SELECT `+workspaceFields+` FROM state_workspaces WHERE id=$1 AND deleted_at IS NULL`, id))
 }
 
 func (s Store) List(ctx context.Context, namespace string) ([]Workspace, error) {
-	rows, err := s.Pool.Query(ctx, `SELECT `+workspaceFields+` FROM state_workspaces WHERE ($1='*' OR namespace=$1) ORDER BY namespace,name`, namespace)
+	rows, err := s.Pool.Query(ctx, `SELECT `+workspaceFields+` FROM state_workspaces WHERE ($1='*' OR namespace=$1) AND deleted_at IS NULL ORDER BY namespace,name`, namespace)
 	if err != nil {
 		return nil, err
 	}
@@ -123,7 +133,7 @@ func (s Store) List(ctx context.Context, namespace string) ([]Workspace, error) 
 
 func (s Store) Lock(ctx context.Context, id string, owner [32]byte) (Workspace, error) {
 	w, err := scanWorkspace(s.Pool.QueryRow(ctx, `UPDATE state_workspaces SET lock_owner=$2,locked_at=now()
- WHERE id=$1 AND lock_owner IS NULL RETURNING `+workspaceFields, id, owner[:]))
+ WHERE id=$1 AND lock_owner IS NULL AND deleted_at IS NULL RETURNING `+workspaceFields, id, owner[:]))
 	if errors.Is(err, ErrNotFound) {
 		if _, e := s.GetID(ctx, id); e == nil {
 			return Workspace{}, ErrLocked
@@ -136,7 +146,7 @@ func (s Store) Lock(ctx context.Context, id string, owner [32]byte) (Workspace, 
 
 func (s Store) Unlock(ctx context.Context, id string, owner [32]byte, force bool) (Workspace, error) {
 	w, err := scanWorkspace(s.Pool.QueryRow(ctx, `UPDATE state_workspaces SET lock_owner=NULL,locked_at=NULL
- WHERE id=$1 AND lock_owner IS NOT NULL AND ($3 OR lock_owner=$2) RETURNING `+workspaceFields, id, owner[:], force))
+ WHERE id=$1 AND lock_owner IS NOT NULL AND deleted_at IS NULL AND ($3 OR lock_owner=$2) RETURNING `+workspaceFields, id, owner[:], force))
 	if errors.Is(err, ErrNotFound) {
 		if _, e := s.GetID(ctx, id); e == nil {
 			return Workspace{}, ErrLocked
@@ -149,9 +159,9 @@ func (s Store) Unlock(ctx context.Context, id string, owner [32]byte, force bool
 
 func (s Store) Current(ctx context.Context, workspaceID string) (Version, error) {
 	var v Version
-	err := s.Pool.QueryRow(ctx, `SELECT v.id,v.lineage,v.serial,v.md5,v.contents FROM state_workspaces w
- JOIN state_versions v ON v.id=w.current_version AND v.workspace_id=w.id WHERE w.id=$1`, workspaceID).
-		Scan(&v.ID, &v.Lineage, &v.Serial, &v.MD5, &v.Contents)
+	err := s.Pool.QueryRow(ctx, `SELECT v.id,v.lineage,v.serial,v.md5,v.contents,v.client FROM state_workspaces w
+ JOIN state_versions v ON v.id=w.current_version AND v.workspace_id=w.id WHERE w.id=$1 AND w.deleted_at IS NULL`, workspaceID).
+		Scan(&v.ID, &v.Lineage, &v.Serial, &v.MD5, &v.Contents, &v.Client)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return Version{}, ErrNotFound
 	}
@@ -160,15 +170,16 @@ func (s Store) Current(ctx context.Context, workspaceID string) (Version, error)
 
 func (s Store) Version(ctx context.Context, workspaceID, versionID string) (Version, error) {
 	var v Version
-	err := s.Pool.QueryRow(ctx, `SELECT id,lineage,serial,md5,contents FROM state_versions WHERE workspace_id=$1 AND id=$2`, workspaceID, versionID).
-		Scan(&v.ID, &v.Lineage, &v.Serial, &v.MD5, &v.Contents)
+	err := s.Pool.QueryRow(ctx, `SELECT v.id,v.lineage,v.serial,v.md5,v.contents,v.client FROM state_versions v
+ JOIN state_workspaces w ON w.id=v.workspace_id WHERE v.workspace_id=$1 AND v.id=$2 AND w.deleted_at IS NULL`, workspaceID, versionID).
+		Scan(&v.ID, &v.Lineage, &v.Serial, &v.MD5, &v.Contents, &v.Client)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return Version{}, ErrNotFound
 	}
 	return v, err
 }
 
-func (s Store) Save(ctx context.Context, workspaceID string, owner [32]byte, v Version, force bool) (Version, error) {
+func (s Store) Save(ctx context.Context, workspaceID string, owner [32]byte, v Version, force bool, creator string) (Version, error) {
 	var header struct {
 		Lineage string `json:"lineage"`
 		Serial  *int64 `json:"serial"`
@@ -186,7 +197,7 @@ func (s Store) Save(ctx context.Context, workspaceID string, owner [32]byte, v V
 	defer tx.Rollback(ctx)
 	var lockOwner []byte
 	var current *string
-	err = tx.QueryRow(ctx, `SELECT lock_owner,current_version FROM state_workspaces WHERE id=$1 FOR UPDATE`, workspaceID).Scan(&lockOwner, &current)
+	err = tx.QueryRow(ctx, `SELECT lock_owner,current_version FROM state_workspaces WHERE id=$1 AND deleted_at IS NULL FOR UPDATE`, workspaceID).Scan(&lockOwner, &current)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return Version{}, ErrNotFound
 	}
@@ -215,11 +226,16 @@ func (s Store) Save(ctx context.Context, workspaceID string, owner [32]byte, v V
 	if err != nil {
 		return Version{}, err
 	}
-	if _, err := tx.Exec(ctx, `INSERT INTO state_versions(id,workspace_id,lineage,serial,md5,contents) VALUES($1,$2,$3,$4,$5,$6)`,
-		v.ID, workspaceID, v.Lineage, v.Serial, v.MD5, v.Contents); err != nil {
+	if v.Client != "terraform" && v.Client != "terraform-compatible" && v.Client != "opentofu" {
+		v.Client = "unknown"
+	}
+	if _, err := tx.Exec(ctx, `INSERT INTO state_versions(id,workspace_id,lineage,serial,md5,contents,client) VALUES($1,$2,$3,$4,$5,$6,$7)`,
+		v.ID, workspaceID, v.Lineage, v.Serial, v.MD5, v.Contents, v.Client); err != nil {
 		return Version{}, err
 	}
-	if _, err := tx.Exec(ctx, `UPDATE state_workspaces SET current_version=$2,updated_at=now() WHERE id=$1`, workspaceID, v.ID); err != nil {
+	if _, err := tx.Exec(ctx, `UPDATE state_workspaces SET
+ created_by=CASE WHEN current_version IS NULL THEN NULLIF($3,'') ELSE created_by END,
+ current_version=$2,updated_at=now() WHERE id=$1`, workspaceID, v.ID, creator); err != nil {
 		return Version{}, err
 	}
 	return v, tx.Commit(ctx)

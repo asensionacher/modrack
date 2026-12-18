@@ -35,7 +35,14 @@ CREATE TABLE IF NOT EXISTS terraform_authorization_codes (
 CREATE TABLE IF NOT EXISTS terraform_tokens (
  token_hash bytea PRIMARY KEY, username text NOT NULL REFERENCES registry_users(username) ON DELETE CASCADE,
  expires_at timestamptz NOT NULL
-);`)
+);
+CREATE TABLE IF NOT EXISTS personal_access_tokens (
+ id text PRIMARY KEY, token_hash bytea NOT NULL UNIQUE,
+ username text NOT NULL REFERENCES registry_users(username) ON DELETE CASCADE,
+ name text NOT NULL, created_at timestamptz NOT NULL DEFAULT now(), expires_at timestamptz NOT NULL
+);
+CREATE INDEX IF NOT EXISTS personal_access_tokens_user ON personal_access_tokens(username,created_at DESC);
+`)
 	return err
 }
 

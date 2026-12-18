@@ -62,6 +62,14 @@ func (s Server) stateList(w http.ResponseWriter, r *http.Request) {
 		writeError(w, 500, "Could not load states")
 		return
 	}
+	if identity(r).Role == "admin" || identity(r).Role == "publisher" {
+		deleted, err := s.States.ListDeleted(r.Context(), identity(r).Namespace)
+		if err != nil {
+			writeError(w, 500, "Could not load states")
+			return
+		}
+		items = append(items, deleted...)
+	}
 	writeJSON(w, 200, items)
 }
 
@@ -118,6 +126,10 @@ func (s Server) stateCreateWorkspace(w http.ResponseWriter, r *http.Request) {
 	}
 	item, err := s.States.Create(r.Context(), ns, body.Data.Attributes.Name)
 	if err != nil {
+		if errors.Is(err, tfstate.ErrNotFound) {
+			stateError(w, 409, "A deleted workspace with this name must be restored first")
+			return
+		}
 		stateError(w, 500, "Could not create workspace")
 		return
 	}
@@ -265,9 +277,15 @@ func (s Server) stateSave(w http.ResponseWriter, r *http.Request) {
 		stateError(w, 422, "Invalid state")
 		return
 	}
+	client := "unknown"
+	if strings.HasPrefix(r.UserAgent(), "OpenTofu/") {
+		client = "opentofu"
+	} else if r.UserAgent() == "go-tfe" {
+		client = "terraform-compatible"
+	}
 	v, err := s.States.Save(r.Context(), item.ID, stateTokenHash(r), tfstate.Version{
-		Lineage: a.Lineage, Serial: *a.Serial, MD5: a.MD5, Contents: content,
-	}, a.Force)
+		Lineage: a.Lineage, Serial: *a.Serial, MD5: a.MD5, Contents: content, Client: client,
+	}, a.Force, identity(r).Username)
 	if err != nil {
 		s.stateStoreError(w, err)
 		return

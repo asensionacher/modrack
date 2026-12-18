@@ -15,7 +15,7 @@ namespace-scoped access.
 - Private provider registry and mirror with signed provider packages.
 - Terraform-compatible remote state with locking and version history.
 - Local accounts with Reader, Publisher (read and write), and Admin roles.
-- Browser sessions, Terraform CLI login, and namespace-scoped automation tokens.
+- Browser sessions, Terraform and OpenTofu CLI login, and user-owned automation tokens.
 
 The Community edition is open source under the [MIT License](LICENSE), including
 for commercial use. A separate paid Enterprise offering, potentially including
@@ -28,6 +28,19 @@ Requirements: Docker Compose v2 and OpenSSL. Follow the
 [local quickstart](docs/wiki/getting-started.md#local-quickstart) to configure
 secrets, generate a development CA, and start the services. The setup binds the
 HTTPS proxy to loopback by default.
+
+## Non-interactive access
+
+For CI or other unattended use, sign in to ModRack, open **Access tokens**, and
+create a personal token. Store it in your CI secret manager and provide it to
+Terraform or OpenTofu for the default registry hostname:
+
+```sh
+export TF_TOKEN_tf_registry_lan="$MODRACK_TOKEN"
+```
+
+No CLI login or browser is needed in the job. See the [automation guide](docs/wiki/access.md#personal-tokens-for-automation)
+for token permissions, expiry, revocation, and Git credentials for module downloads.
 
 ## Development
 

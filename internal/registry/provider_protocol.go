@@ -73,9 +73,8 @@ func (s Server) providerArtifact(w http.ResponseWriter, r *http.Request) {
 	var hash [32]byte
 	copy(hash[:], hashBytes)
 	id, ok := s.Auth.AuthenticateHash(hash)
-	if !ok && s.TerraformAuth != nil {
-		id, err = s.TerraformAuth.FindTerraformToken(r.Context(), hash)
-		ok = err == nil
+	if !ok {
+		id, ok = s.authenticateUserTokenHash(r.Context(), hash, true)
 	}
 	if !ok || !id.CanRead(grant.Namespace) {
 		http.NotFound(w, r)
