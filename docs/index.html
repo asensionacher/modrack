@@ -1,0 +1,37 @@
+---
+layout: default
+title: A home for infrastructure building blocks
+description: ModRack is a self-hosted registry for Terraform modules, providers, and state.
+---
+<section class="hero">
+  <div>
+    <p class="overline">Your infrastructure, within reach</p>
+    <h1>Build once.<br>Share with confidence.</h1>
+    <p class="lead">ModRack brings your Terraform modules, providers, and state together in a registry you host.</p>
+    <div class="actions">
+      <a class="button primary" href="{{ '/wiki/#local-quickstart' | relative_url }}">Get started</a>
+      <a class="button secondary" href="https://github.com/asensionacher/modrack">Explore the source</a>
+    </div>
+    <p class="development">Early development · Not yet ready for production</p>
+  </div>
+  <div class="rack" aria-label="A registry containing modules, providers, and state">
+    <div class="rack-heading"><span>modrack</span><span>your registry</span></div>
+    <div class="rack-item"><b>01</b><div><strong>Modules</strong><small>Reusable infrastructure, versioned in Git</small></div><span>↗</span></div>
+    <div class="rack-item"><b>02</b><div><strong>Providers</strong><small>Packages served from your environment</small></div><span>↗</span></div>
+    <div class="rack-item"><b>03</b><div><strong>State</strong><small>Workspaces with history and locking</small></div><span>↗</span></div>
+    <div class="rack-footer">One place for your team's infrastructure</div>
+  </div>
+</section>
+<section class="features">
+  <div><h2>Make your infrastructure easier to reuse.</h2><p>Keep a clear path from a Git tag to a version your team can discover and use.</p></div>
+  <div class="feature-list">
+    <article><h3>Publish with intent</h3><p>Choose module and provider versions. Published snapshots stay pinned to their commits.</p></article>
+    <article><h3>Keep access scoped</h3><p>Give readers and publishers access to the namespaces they need.</p></article>
+    <article><h3>Own your environment</h3><p>Run the registry alongside PostgreSQL and use Terraform's familiar workflows.</p></article>
+  </div>
+</section>
+<section class="editions">
+  <div><h2>Open by design.</h2><p>Community is MIT licensed, with no user-count restrictions. Use it, inspect it, and contribute.</p><a href="https://github.com/asensionacher/modrack">Visit the repository</a></div>
+  <div class="planned"><h3>Enterprise, planned</h3><p>A future commercial offering may add SSO and per-user licensing. It is not available yet; no pricing or features are promised.</p></div>
+</section>
+<section class="safety"><h2>Try ModRack locally</h2><p>The current release is for evaluation. State is not encrypted by the application, and the included proxy is intended for local development.</p><a href="{{ '/wiki/' | relative_url }}">Read the documentation</a></section>

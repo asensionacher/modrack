@@ -1,0 +1,48 @@
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: registry
+      POSTGRES_USER: registry
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}
+    volumes:
+      - registry-db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U registry -d registry"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+  registry:
+    build: .
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgres://registry:${POSTGRES_PASSWORD}@db:5432/registry?sslmode=disable
+      REGISTRY_TOKENS: ${REGISTRY_TOKENS:?Set REGISTRY_TOKENS}
+      BOOTSTRAP_ADMIN_USERNAME: ${BOOTSTRAP_ADMIN_USERNAME:-}
+      BOOTSTRAP_ADMIN_PASSWORD: ${BOOTSTRAP_ADMIN_PASSWORD:-}
+      PUBLIC_ORIGIN: ${WEB_ORIGIN:-https://registry.lan}
+      MODULE_REGISTRY_HOST: ${MODULE_REGISTRY_HOST:-tf.registry.lan}
+      GIT_ALLOWED_HOSTS: ${GIT_ALLOWED_HOSTS:-github.com,dev.azure.com}
+      GIT_CREDENTIALS: ${GIT_CREDENTIALS:-}
+      GIT_SSL_CAINFO: ${GIT_SSL_CAINFO:-}
+      GIT_CACHE_DIR: /var/lib/tfplatform/git
+      GIT_SYNC_INTERVAL: ${GIT_SYNC_INTERVAL:-24h}
+      PROVIDER_DATA_DIR: /var/lib/tfplatform/providers
+    volumes:
+      - registry-git:/var/lib/tfplatform/git
+      - registry-providers:/var/lib/tfplatform/providers
+  proxy:
+    image: nginx:alpine
+    depends_on:
+      - registry
+    ports:
+      - "127.0.0.1:${HTTPS_HOST_PORT:-443}:443"
+    volumes:
+      - ./deploy/nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./.local/tls:/etc/nginx/tls:ro
+volumes:
+  registry-db:
+  registry-git:
+  registry-providers:

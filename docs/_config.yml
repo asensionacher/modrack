@@ -1,0 +1,6 @@
+title: ModRack
+description: A self-hosted registry for Terraform infrastructure.
+url: https://asensionacher.github.io
+baseurl: /modrack
+markdown: kramdown
+highlighter: rouge

@@ -1,0 +1,6 @@
+{
+  "enabledPlugins": {
+    "frontend-web-dev@awesome-copilot": true,
+    "typescript@awesome-copilot": true
+  }
+}

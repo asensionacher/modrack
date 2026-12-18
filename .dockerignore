@@ -1,0 +1,6 @@
+.git
+.agents
+.env
+.local
+web/node_modules
+web/dist

@@ -1,0 +1,10 @@
+.env
+.local/
+web/node_modules/
+web/dist/
+.agents/skills/
+bin/
+*.test
+.terraform/
+*.tfstate
+*.tfstate.*
