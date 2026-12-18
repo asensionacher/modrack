@@ -10,6 +10,8 @@ permalink: /wiki/
 
 This initial increment supports Terraform modules, providers, and remote state. The web interface supports local username/password accounts; Terraform CLI can sign in through the web application, and CI can use static bearer tokens. External identity providers such as Microsoft Entra ID are not implemented. Compose includes a local HTTPS proxy, bound only to loopback and intended for development.
 
+The examples distinguish Terraform and OpenTofu where their commands or configuration differ. Terraform 1.17.3 is covered by integration tests; OpenTofu interoperability has not yet been verified end to end. Test it in a non-production environment before relying on it.
+
 ## Local quickstart
 
 1. Copy `.env.example` to `.env`. Set a unique database password, registry token and administrator password. Generate random values with `openssl rand -hex 32`; the database password must be hexadecimal for the included Compose URL. Set the token inside the `REGISTRY_TOKENS` JSON array, not as the whole value. Keep `.env` private.
@@ -88,7 +90,17 @@ Tokens provide access to registry metadata, published Git snapshots, provider pa
 
 ## Remote state
 
-Sign in with `terraform login tf.registry.lan`, then configure a remote backend:
+<!-- client:terraform -->
+### Terraform
+
+Sign in with `terraform login tf.registry.lan`, then configure the backend below.
+
+<!-- client:opentofu -->
+### OpenTofu
+
+Configure a static token using `TF_TOKEN_tf_registry_lan` as described in [Use a module](#use-a-module), then configure the backend below. OpenTofu remote-state interoperability has not yet been integration-tested.
+
+<!-- client:end -->
 
 ```hcl
 terraform {
@@ -102,13 +114,13 @@ terraform {
 }
 ```
 
-The organization is the registry namespace. A Publisher or Admin in that namespace can create a workspace automatically with `terraform init` and run Terraform locally with remote state. The web application's **States** page lists accessible workspaces and their lock status; it does not display state contents. Readers can retrieve the complete state, including secrets, but cannot create, lock, or change it. A Reader running a read-only plan must explicitly use `-lock=false`.
+The organization is the registry namespace. A Publisher or Admin in that namespace can create a workspace automatically with `terraform init` or `tofu init` and run the CLI locally with remote state. The web application's **States** page lists accessible workspaces and their lock status; it does not display state contents. Readers can retrieve the complete state, including secrets, but cannot create, lock, or change it. A Reader running a read-only plan must explicitly use `-lock=false`.
 
 The backend uses a limited Terraform Enterprise-compatible API for local execution and named workspaces; it does not implement remote runs or the complete HCP Terraform API. Terraform 1.17.3 is covered by the integration test. State writes require a lock owned by the same token; `-lock=false` cannot be used to write state. Lock contention is rejected atomically, and a Publisher or Admin may use `terraform force-unlock` to recover an abandoned lock. Only force-unlock after confirming no operation is still running. Revoking a token while it holds a lock requires force-unlock with another authorized token.
 
 Each successful update is stored as a separate version, and lineage, serial and checksum are checked. Versions currently have no automatic retention limit or web restore interface. State files are limited to 16 MiB. State and historical versions can contain sensitive values and are stored **unencrypted by the application** in PostgreSQL and its backups. Protect and back up the database, secure its storage and connections, and do not use this development setup for production secrets.
 
-When adding this backend to an existing Terraform directory, back up its local state first. Run `terraform init -migrate-state` only when you intend to move that state to the remote workspace; `terraform init -reconfigure` selects the backend without migrating the existing local state. Applying against an empty remote workspace may create duplicate infrastructure. Never delete the only copy of an existing state.
+When adding this backend to an existing working directory, back up its local state first. Use `terraform init -migrate-state` or `tofu init -migrate-state` only when you intend to move that state to the remote workspace; `init -reconfigure` selects the backend without migrating the existing local state. Applying against an empty remote workspace may create duplicate infrastructure. Never delete the only copy of an existing state.
 
 ## Register a module and publish versions
 
@@ -136,7 +148,12 @@ The equivalent API is `POST /api/v1/modules` with `namespace`, `name`, `provider
 
 ## Use a module
 
-Terraform requires HTTPS service discovery. With the local proxy and a trusted development CA, sign in with:
+Both clients require HTTPS service discovery. Use the local proxy and a trusted development CA.
+
+<!-- client:terraform -->
+### Terraform
+
+Sign in with:
 
 ```sh
 terraform login tf.registry.lan
@@ -144,7 +161,20 @@ terraform login tf.registry.lan
 
 Confirm the prompt, sign in to the web application, and authorize Terraform. Terraform opens the system's default browser; on the local setup, set Microsoft Edge as the default browser if you want it to open there. `terraform login` without a hostname targets HCP Terraform, not this registry. Terraform stores the resulting token in plaintext in its local CLI credentials file; protect that file. After 30 days, sign in again.
 
-Git is a separate process and does not automatically use Terraform's credentials. On Linux or macOS, install the included Git credential helper once from the repository root:
+<!-- client:opentofu -->
+### OpenTofu
+
+For now, use a configured static token rather than relying on an unverified interactive login:
+
+```sh
+export TF_TOKEN_tf_registry_lan="$REGISTRY_TOKEN"
+```
+
+Provide `REGISTRY_TOKEN` securely from a configured registry grant. This environment variable is also used by the Git credential helper. Keep the token private.
+
+<!-- client:end -->
+
+Git is a separate process and does not automatically use the CLI's credentials. On Linux or macOS, install the included Git credential helper once from the repository root:
 
 ```sh
 ./scripts/install-git-credential-helper.sh
@@ -152,7 +182,7 @@ Git is a separate process and does not automatically use Terraform's credentials
 
 The installer requires Go, builds `bin/git-credential-tfplatform`, and configures Git only for `https://tf.registry.lan`. It refuses to overwrite an existing host-specific helper. For this host, it resets the inherited Git helper list so other helpers do not supply a different credential; other hosts are unaffected. Re-run the installer if the binary is removed. If the checkout moves, remove or update the old host-specific Git configuration before reinstalling.
 
-The helper reads the token from `TF_TOKEN_tf_registry_lan` if set, otherwise from the default Terraform login file `~/.terraform.d/credentials.tfrc.json`. It passes the token to Git only for the configured HTTPS host, does not create another token copy, and does not modify Terraform credentials on Git's `store` or `erase` actions. Run `terraform login tf.registry.lan` again when the token expires. Revoking the token also blocks its use for Git.
+The helper reads the token from `TF_TOKEN_tf_registry_lan` if set, otherwise from the default Terraform login file `~/.terraform.d/credentials.tfrc.json`. It does not read OpenTofu's login credentials; OpenTofu users should set the environment variable above or configure a separate Git helper. It passes the token to Git only for the configured HTTPS host, does not create another token copy, and does not modify Terraform credentials on Git's `store` or `erase` actions. Run `terraform login tf.registry.lan` again when a Terraform login token expires. Revoking the token also blocks its use for Git.
 
 The helper does not read manually configured `credentials` blocks or Terraform external credential helpers. For those configurations, use a host-specific `TF_TOKEN_` variable or configure another Git credential helper. Never put tokens in Git URLs, command-line arguments, or committed files.
 
@@ -169,9 +199,21 @@ module "network" {
 }
 ```
 
-Run `terraform init`. The registry returns a local HTTPS Git source pinned to the published commit. Git downloads the isolated snapshot from `tf.registry.lan`, not the upstream repository.
+<!-- client:terraform -->
+### Initialize with Terraform
 
-For a nonstandard HTTPS port, set `MODULE_REGISTRY_HOST=tf.registry.lan:8443`, run `terraform login tf.registry.lan:8443`, configure `./scripts/install-git-credential-helper.sh tf.registry.lan:8443`, and use `tf.registry.lan:8443/...` in the module source. Git and Terraform must use credentials for that exact host and port. Alternatively, Terraform credentials can be configured for that exact host and port in a protected CLI configuration file:
+Run `terraform init`.
+
+<!-- client:opentofu -->
+### Initialize with OpenTofu
+
+Run `tofu init`.
+
+<!-- client:end -->
+
+The registry returns a local HTTPS Git source pinned to the published commit. Git downloads the isolated snapshot from `tf.registry.lan`, not the upstream repository.
+
+For a nonstandard HTTPS port, set `MODULE_REGISTRY_HOST=tf.registry.lan:8443`, configure `./scripts/install-git-credential-helper.sh tf.registry.lan:8443`, and use `tf.registry.lan:8443/...` in the module source. Git and the CLI must use credentials for that exact host and port. Terraform users can run `terraform login tf.registry.lan:8443`; alternatively, configure credentials for that exact host and port in a protected CLI configuration file:
 
 ```hcl
 credentials "tf.registry.lan:8443" {
@@ -199,9 +241,11 @@ The documentation page reads version-specific Markdown from the configured folde
 
 Publishers and Admins can permanently delete modules and providers in their authorized namespaces from their detail pages. Deletion removes all catalog versions, provider package records, and module download statistics. Re-registering the same identity starts a new history and permits publishing the same version again. Shared Git caches and provider archive files remain on disk because other entries may use them; deletion is not a secure data wipe.
 
-## Install providers with Terraform
+<a id="install-providers-with-terraform"></a>
 
-Run `terraform login tf.registry.lan` first, or configure a static token for that exact host. For a private provider, declare its full source:
+## Install providers
+
+Authenticate for the exact host as described in [Use a module](#use-a-module). For a private provider, declare its full source:
 
 ```hcl
 terraform {
@@ -214,7 +258,7 @@ terraform {
 }
 ```
 
-To redirect public provider sources without changing their addresses, configure a network mirror in the protected Terraform CLI configuration file (normally `~/.terraformrc` on Linux/macOS):
+To redirect public provider sources without changing their addresses, configure a network mirror in the protected CLI configuration file (normally `~/.terraformrc` for Terraform or `~/.tofurc` for OpenTofu on Linux/macOS):
 
 ```hcl
 provider_installation {

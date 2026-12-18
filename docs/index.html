@@ -1,37 +1,89 @@
 ---
 layout: default
-title: A home for infrastructure building blocks
-description: ModRack is a self-hosted registry for Terraform modules, providers, and state.
+title: Private infrastructure registry
+description: A self-hosted registry for Terraform modules, providers, and state.
 ---
 <section class="hero">
-  <div>
-    <p class="overline">Your infrastructure, within reach</p>
-    <h1>Build once.<br>Share with confidence.</h1>
-    <p class="lead">ModRack brings your Terraform modules, providers, and state together in a registry you host.</p>
-    <div class="actions">
-      <a class="button primary" href="{{ '/wiki/#local-quickstart' | relative_url }}">Get started</a>
-      <a class="button secondary" href="https://github.com/asensionacher/modrack">Explore the source</a>
+  <div class="hero-copy">
+    <p class="eyebrow"><span class="status-dot"></span> OPEN SOURCE · SELF-HOSTED · TERRAFORM</p>
+    <h1>Your infrastructure,<br><span class="gradient-text">together.</span></h1>
+    <p class="hero-lede">A private registry for the modules, providers, and state your team depends on. Publish once, discover everywhere, and keep control of your infrastructure data.</p>
+    <div class="hero-actions">
+      <a class="button button-primary" href="{{ '/wiki/#local-quickstart' | relative_url }}">Get started <span aria-hidden="true">→</span></a>
+      <a class="button button-secondary" href="https://github.com/asensionacher/modrack">Explore on GitHub <span aria-hidden="true">↗</span></a>
     </div>
-    <p class="development">Early development · Not yet ready for production</p>
+    <div class="hero-meta"><span>MIT licensed</span><span>Runs on your infrastructure</span><span>Docker Compose</span></div>
+    <p class="early-note">Early development · Not yet ready for production</p>
   </div>
-  <div class="rack" aria-label="A registry containing modules, providers, and state">
-    <div class="rack-heading"><span>modrack</span><span>your registry</span></div>
-    <div class="rack-item"><b>01</b><div><strong>Modules</strong><small>Reusable infrastructure, versioned in Git</small></div><span>↗</span></div>
-    <div class="rack-item"><b>02</b><div><strong>Providers</strong><small>Packages served from your environment</small></div><span>↗</span></div>
-    <div class="rack-item"><b>03</b><div><strong>State</strong><small>Workspaces with history and locking</small></div><span>↗</span></div>
-    <div class="rack-footer">One place for your team's infrastructure</div>
-  </div>
-</section>
-<section class="features">
-  <div><h2>Make your infrastructure easier to reuse.</h2><p>Keep a clear path from a Git tag to a version your team can discover and use.</p></div>
-  <div class="feature-list">
-    <article><h3>Publish with intent</h3><p>Choose module and provider versions. Published snapshots stay pinned to their commits.</p></article>
-    <article><h3>Keep access scoped</h3><p>Give readers and publishers access to the namespaces they need.</p></article>
-    <article><h3>Own your environment</h3><p>Run the registry alongside PostgreSQL and use Terraform's familiar workflows.</p></article>
+  <div class="hero-visual" aria-label="Illustration of a connected infrastructure registry">
+    <div class="orbit orbit-one"></div><div class="orbit orbit-two"></div><div class="orbit orbit-three"></div>
+    <div class="visual-card visual-module"><span class="visual-icon icon-module" aria-hidden="true">▦</span><span><strong>Modules</strong><small>Versioned from Git</small></span><i aria-hidden="true">●</i></div>
+    <div class="visual-card visual-provider"><span class="visual-icon icon-provider" aria-hidden="true">◇</span><span><strong>Providers</strong><small>Checksums + signing</small></span><i aria-hidden="true">●</i></div>
+    <div class="visual-card visual-state"><span class="visual-icon icon-state" aria-hidden="true">⌘</span><span><strong>Remote state</strong><small>History + locking</small></span><i aria-hidden="true">●</i></div>
+    <div class="visual-core"><span class="core-mark" aria-hidden="true">M</span><span>MODRACK</span></div>
+    <span class="spark spark-one"></span><span class="spark spark-two"></span><span class="spark spark-three"></span>
   </div>
 </section>
-<section class="editions">
-  <div><h2>Open by design.</h2><p>Community is MIT licensed, with no user-count restrictions. Use it, inspect it, and contribute.</p><a href="https://github.com/asensionacher/modrack">Visit the repository</a></div>
-  <div class="planned"><h3>Enterprise, planned</h3><p>A future commercial offering may add SSO and per-user licensing. It is not available yet; no pricing or features are promised.</p></div>
+
+<section class="proof-bar" aria-label="Project highlights">
+  <span><b>01</b> Open-source Community edition</span>
+  <span><b>02</b> Terraform Registry Protocol</span>
+  <span><b>03</b> Data stays on your infrastructure</span>
 </section>
-<section class="safety"><h2>Try ModRack locally</h2><p>The current release is for evaluation. State is not encrypted by the application, and the included proxy is intended for local development.</p><a href="{{ '/wiki/' | relative_url }}">Read the documentation</a></section>
+
+<section class="section" id="features">
+  <div class="section-heading">
+    <p class="eyebrow">ONE PLATFORM. YOUR WORKFLOW.</p>
+    <h2>Make infrastructure<br>building blocks reusable.</h2>
+    <p>Bring modules, providers, and state together in a shared registry your team can run.</p>
+  </div>
+  <div class="feature-grid">
+    <article class="feature-card"><span class="feature-icon purple" aria-hidden="true">▦</span><h3>Private modules</h3><p>Connect an HTTPS Git repository, choose semantic-version tags, and publish modules to a searchable catalog.</p><span class="feature-tag">GIT TAG SYNC</span></article>
+    <article class="feature-card"><span class="feature-icon blue" aria-hidden="true">◇</span><h3>Provider registry</h3><p>Publish provider packages with checksums and signing, or mirror provider identities locally.</p><span class="feature-tag">CHECKSUMS + SIGNING</span></article>
+    <article class="feature-card"><span class="feature-icon green" aria-hidden="true">⌘</span><h3>Shared remote state</h3><p>Use Terraform's remote backend with named workspaces, locking, and state version history.</p><span class="feature-tag">REMOTE BACKEND</span></article>
+    <article class="feature-card"><span class="feature-icon amber" aria-hidden="true">◎</span><h3>Access that fits your team</h3><p>Give readers catalog access, publishers write access, and global admins control of account creation.</p><span class="feature-tag">READER · PUBLISHER · ADMIN</span></article>
+    <article class="feature-card"><span class="feature-icon rose" aria-hidden="true">⌂</span><h3>Self-hosted by design</h3><p>Run the UI, registry, database, and development TLS proxy with Docker Compose.</p><span class="feature-tag">YOUR ENVIRONMENT</span></article>
+    <article class="feature-card"><span class="feature-icon cyan" aria-hidden="true">↗</span><h3>Familiar client workflows</h3><p>Use Terraform service discovery, registry credentials, and the remote state backend.</p><span class="feature-tag">NO CLI FORK REQUIRED</span></article>
+  </div>
+</section>
+
+<section class="workflow-section">
+  <div class="workflow-copy">
+    <p class="eyebrow">FROM REPOSITORY TO REGISTRY</p>
+    <h2>A familiar workflow,<br>with your own source of truth.</h2>
+    <p>Keep source in Git. Let ModRack synchronize tags, publish versions, and give your team a consistent place to find infrastructure components.</p>
+    <a class="text-link" href="{{ '/wiki/#register-a-module-and-publish-versions' | relative_url }}">See how publishing works <span aria-hidden="true">→</span></a>
+  </div>
+  <div class="workflow-steps">
+    <div class="workflow-step"><span>1</span><div><strong>Connect a repository</strong><small>Use an HTTPS Git URL and optional server-side credentials.</small></div></div>
+    <div class="workflow-step"><span>2</span><div><strong>Choose versions</strong><small>Publish the releases your team can consume.</small></div></div>
+    <div class="workflow-step"><span>3</span><div><strong>Initialize with Terraform</strong><small>Use standard source addresses and registry credentials.</small></div></div>
+  </div>
+</section>
+
+<section class="community-section" id="community">
+  <div class="community-copy">
+    <p class="eyebrow">OPEN CORE, CLEAR TERMS</p>
+    <h2>Start with Community.<br>Keep control as you grow.</h2>
+    <p>The current Community edition is open source under MIT. Self-host it for personal projects, teams, or commercial use without a user-count restriction.</p>
+    <a class="button button-secondary" href="https://github.com/asensionacher/modrack/blob/main/LICENSE">Read the MIT license <span aria-hidden="true">↗</span></a>
+  </div>
+  <div class="edition-card">
+    <div class="edition-label">AVAILABLE NOW</div><h3>Community</h3><p class="edition-price">Free <span>· MIT licensed</span></p>
+    <ul><li>Self-hosted registry and UI</li><li>Modules, providers, and remote state</li><li>Reader, publisher, and admin roles</li><li>Commercial use; no seat cap</li></ul>
+    <a class="text-link" href="{{ '/wiki/#local-quickstart' | relative_url }}">Try Community <span aria-hidden="true">→</span></a>
+  </div>
+  <div class="edition-card edition-planned">
+    <div class="edition-label">PLANNED · NOT IN THIS RELEASE</div><h3>Enterprise</h3><p class="edition-price">Commercial offering <span>· planned</span></p>
+    <ul><li>SSO as a possible premium capability</li><li>Potential per-user licensing</li><li>Terms and availability to be determined</li></ul>
+    <p class="planned-note">Enterprise features and pricing are not yet available. They are not required to use Community.</p>
+    <a class="text-link" href="https://github.com/asensionacher/modrack/issues">Follow the project on GitHub <span aria-hidden="true">↗</span></a>
+  </div>
+</section>
+
+<section class="closing-cta">
+  <p class="eyebrow">YOUR NEXT MODULE STARTS HERE</p>
+  <h2>Build your team's<br>infrastructure catalog.</h2>
+  <p>Try ModRack locally. The current release is for evaluation: state is not encrypted by the application, and the included proxy is for local development.</p>
+  <div class="hero-actions"><a class="button button-primary" href="{{ '/wiki/' | relative_url }}">Read the documentation <span aria-hidden="true">→</span></a><a class="button button-secondary" href="https://github.com/asensionacher/modrack">View source <span aria-hidden="true">↗</span></a></div>
+</section>

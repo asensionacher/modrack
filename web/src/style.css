@@ -23,3 +23,62 @@ h1,h2,h3,.brand{font-family:system-ui,-apple-system,sans-serif}
 .state-status{display:flex;align-items:center;gap:12px}.state-chevron{color:#6b778e;font-size:1.2rem}.state-row[open] .state-chevron{transform:rotate(180deg)}
 .user-select{display:block;width:100%;margin-top:7px;padding:12px 13px}.user-loading{padding:24px}.user-row{display:grid;grid-template-columns:2fr 1fr 1fr;gap:12px;padding:16px 26px;border-top:1px solid #edf0f5;overflow-wrap:anywhere}.user-row span{color:#6b778e}@media(max-width:600px){.user-row{grid-template-columns:1fr}}
 .code-line{display:block}.token.comment,.token.prolog,.token.doctype{color:#a7b3c9;font-style:italic}.token.string,.token.attr-value,.token.inserted{color:#a8e2b9}.token.keyword,.token.atrule,.token.selector{color:#d0b4ff}.token.boolean,.token.number,.token.constant{color:#ffc792}.token.function,.token.property,.token.class-name,.token.tag,.token.attr-name{color:#91ceff}.token.operator,.token.punctuation{color:#e8eaf5}.token.deleted{color:#ffabb2}
+
+/* Shared ModRack shell */
+:root{background:#f8fafc;color:#111827}
+.skip-link{position:absolute;left:-10000px;top:10px}
+.skip-link:focus{left:10px;z-index:10;padding:10px;border-radius:8px;background:#fff;color:#4338ca}
+.brand-dot{color:#a5b4fc}
+.brand-mark{background:#6366f1;box-shadow:0 6px 20px rgba(99,102,241,.2)}
+.sidebar{background:#030712;color:#f9fafb;border-color:#1f2937;padding:24px 12px;width:256px}
+.sidebar .brand{padding:0 12px;font-size:1.15rem}
+.sidebar .brand-mark{width:44px;height:44px;border-radius:12px}
+.sidebar .brand small{display:block;color:#9ca3af;font-size:.7rem;font-weight:400;letter-spacing:0}
+.workspace-label{margin:38px 12px 12px;color:#6b7280;text-transform:uppercase;letter-spacing:.13em;font-size:.68rem}
+.workspace-nav{display:grid;gap:4px}
+.sidebar .nav-link,.sidebar .nav-active{display:flex;align-items:center;gap:12px;padding:10px 12px;font-size:.875rem;border-radius:12px;text-align:left}
+.sidebar .nav-link{color:#9ca3af}
+.sidebar .nav-link:hover{background:rgba(255,255,255,.05);color:#fff}
+.sidebar .nav-active{background:rgba(99,102,241,.15);color:#a5b4fc;box-shadow:inset 0 0 0 1px rgba(129,140,248,.2)}
+.sidebar-bottom{border-color:#1f2937;padding:20px 8px 0}
+.sidebar .identity strong{color:#f9fafb}
+.sidebar .identity small,.sidebar .text-button{color:#9ca3af}
+.sidebar .text-button:hover{color:#fff}
+.sidebar .avatar{background:rgba(99,102,241,.2);color:#a5b4fc}
+.topbar{background:rgba(255,255,255,.9);border-color:#e5e7eb}
+.content{max-width:1280px}
+.primary{background:#4f46e5}.primary:hover{background:#4338ca}
+.login-layout{display:block;min-height:100vh;background:radial-gradient(ellipse at top,#1e1b4b,#030712 60%)}
+.login-panel{min-height:100vh;background:transparent;color:#f9fafb;padding:48px 16px}
+.login-box{width:min(100%,448px)}
+.login-brand{text-align:center;margin-bottom:32px}
+.login-brand .brand{justify-content:center;font-size:1.875rem}
+.login-brand .brand-mark{width:48px;height:48px;border-radius:12px}
+.login-brand p{color:#9ca3af;font-size:.875rem;margin-top:16px}
+.login-form,main.login-panel .login-box{margin:0;padding:32px;background:rgba(17,24,39,.8);border:1px solid #1f2937;border-radius:16px;box-shadow:0 25px 50px rgba(0,0,0,.25)}
+.login-form h1{font-size:1.5rem;letter-spacing:-.02em}
+.login-form>.muted{margin:8px 0 20px;color:#9ca3af;font-size:.875rem}
+.login-form label{display:block;color:#d1d5db}
+.login-form input{background:#1f2937;border-color:#374151;color:#fff}
+.login-form .password-label{margin-top:20px}
+.login-form .error{background:rgba(127,29,29,.3);color:#fecaca;border:1px solid #b91c1c}
+.login-footer{color:#6b7280;text-align:center;font-size:.75rem;line-height:1.7;margin-top:24px}
+main.login-panel{background:radial-gradient(ellipse at top,#1e1b4b,#030712 60%)}
+main.login-panel .muted,main.login-panel .login-note{color:#9ca3af}
+main.login-panel .authorization-cancel{color:#a5b4fc}
+@media(max-width:760px){
+  .shell{display:block}
+  .sidebar{width:auto;padding:16px;border-right:0;border-bottom:1px solid #1f2937}
+  .sidebar .brand{padding:0;font-size:1.05rem}
+  .sidebar .brand>span:last-child{display:block;font-size:inherit}
+  .sidebar .brand-mark{width:38px;height:38px}
+  .workspace-label{display:none}
+  .workspace-nav{display:flex;overflow-x:auto;gap:4px;margin-top:16px;padding-bottom:4px}
+  .sidebar .nav-link,.sidebar .nav-active{flex:none;font-size:.82rem;margin:0;padding:9px 10px}
+  .sidebar .nav-link span,.sidebar .nav-active span{font-size:1rem}
+  .sidebar-bottom{display:flex;align-items:center;gap:16px;margin-top:12px;padding:12px 0 0;font-size:.875rem}
+  .sidebar .identity{display:flex;flex:1;min-width:0}
+  .sidebar .identity>div{display:block;min-width:0;overflow-wrap:anywhere}
+  .sidebar .text-button{padding:4px 0;font-size:.72rem}
+  .login-form,main.login-panel .login-box{padding:24px}
+}

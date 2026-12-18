@@ -126,22 +126,15 @@ function App() {
   if (!identity) {
     return (
       <main className="login-layout">
-        <section className="login-intro">
-          <div className="brand"><span className="brand-mark">M</span><span>ModRack</span></div>
-          <div className="intro-content">
-            <p className="intro-label"><span className="status-dot" />Private by design</p>
-            <h1>A trusted home for your infrastructure.</h1>
-            <p>Find, share, and use the Terraform modules and providers your team relies on.</p>
-          </div>
-          <p className="intro-footer">Your infrastructure. Your registry.</p>
-        </section>
         <section className="login-panel">
           <div className="login-box">
-            <div className="lock-symbol" aria-hidden="true">⌁</div>
-            <p className="eyebrow">Welcome to your workspace</p>
-            <h2>Sign in to your registry</h2>
-            <p className="muted">{terraformAuthorization ? "Sign in to authorize Terraform CLI." : "Use your account to access your team's modules and providers."}</p>
-            <form onSubmit={signIn}>
+            <div className="login-brand">
+              <div className="brand"><span className="brand-mark" aria-hidden="true">M</span><span>ModRack<span className="brand-dot">.</span></span></div>
+              <p>Your infrastructure, together.</p>
+            </div>
+            <form className="login-form" onSubmit={signIn}>
+              <h1>Welcome back</h1>
+              <p className="muted">{terraformAuthorization ? "Sign in to authorize Terraform CLI." : "Sign in to your infrastructure workspace."}</p>
               <label htmlFor="username">Username</label>
               <input id="username" autoComplete="username" required maxLength={128} value={username} onChange={(e) => setUsername(e.target.value)} />
               <label className="password-label" htmlFor="password">Password</label>
@@ -149,7 +142,7 @@ function App() {
               {error && <p className="error" role="alert">{error}</p>}
               <button className="button primary wide" type="submit" disabled={busy}>{busy ? "Signing in…" : "Sign in"}</button>
             </form>
-            <p className="login-note">Access is restricted to authorized users and automation.</p>
+            <p className="login-footer">Private modules. Trusted providers. Shared state.<br />Access is restricted to authorized users.</p>
           </div>
         </section>
       </main>
@@ -160,7 +153,7 @@ function App() {
     return (
       <main className="login-panel">
         <section className="login-box">
-          <div className="brand"><span className="brand-mark">M</span><span>ModRack</span></div>
+          <div className="brand"><span className="brand-mark" aria-hidden="true">M</span><span>ModRack<span className="brand-dot">.</span></span></div>
           <h1 className="authorization-heading">Authorize Terraform CLI</h1>
           <p className="muted">Allow Terraform CLI to access registry modules, providers, and states as <strong>{identity.username || identity.role}</strong>.</p>
           <p className="login-note">Access follows your account's namespace permissions and expires after 30 days.</p>
@@ -174,20 +167,23 @@ function App() {
 
   return (
     <div className="shell">
+      <a className="skip-link" href="#main-content">Skip to content</a>
       <aside className="sidebar">
-        <div className="brand"><span className="brand-mark">M</span><span>ModRack</span></div>
+        <div className="brand"><span className="brand-mark" aria-hidden="true">M</span><span>ModRack<span className="brand-dot">.</span><small>Your infrastructure, together</small></span></div>
         <div className="workspace-label">Workspace</div>
+        <nav className="workspace-nav" aria-label="Main navigation">
         <a className={!providerRoute && !stateRoute && !usersRoute ? "nav-active" : "nav-link"} href="#modules"><span aria-hidden="true">▦</span> Modules</a>
         <a className={providerRoute ? "nav-active" : "nav-link"} href="#providers"><span aria-hidden="true">◇</span> Providers</a>
         <a className={stateRoute ? "nav-active" : "nav-link"} href="#states"><span aria-hidden="true">▤</span> States</a>
         {canManageUsers && <a className={usersRoute ? "nav-active" : "nav-link"} href="#users"><span aria-hidden="true">♙</span> Users</a>}
+        </nav>
         <div className="sidebar-bottom">
           <div className="identity"><span className="avatar">{(identity.username || identity.role)[0].toUpperCase()}</span><div><strong>{identity.username || identity.role}</strong><small>{identity.role} · {identity.namespace === "*" ? "All namespaces" : identity.namespace}</small></div></div>
           <button className="text-button" aria-label="Revoke Terraform access" onClick={() => void revokeTerraformAccess()} disabled={busy}><span className="revoke-label">Revoke Terraform access</span><span className="revoke-short" aria-hidden="true">Revoke</span></button>
           <button className="text-button" onClick={() => void signOut()} disabled={busy}>Sign out</button>
         </div>
       </aside>
-      <main className="main">
+      <main className="main" id="main-content" tabIndex={-1}>
         <header className="topbar"><span>Workspace <span className="crumb">/</span> {usersRoute ? "Users" : stateRoute ? "States" : providerRoute ? "Providers" : "Modules"}</span><span className="private-badge"><span className="status-dot" /> Private registry</span></header>
         <div className="content" id="modules">
           {usersRoute ? canManageUsers ? <Suspense fallback={<p role="status">Loading users…</p>}><UsersArea /></Suspense> : <p className="error" role="alert">Only global administrators can manage users.</p> : stateRoute ? <Suspense fallback={<p role="status">Loading states…</p>}><StateArea identity={identity} /></Suspense> : providerRoute ? <Suspense fallback={<p role="status">Loading providers…</p>}><ProviderArea identity={identity} route={route} /></Suspense> : <>
