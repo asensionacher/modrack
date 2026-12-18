@@ -20,13 +20,20 @@ import (
 )
 
 func TestTerraformRemoteState(t *testing.T) {
+	for _, cli := range []string{"terraform", "tofu"} {
+		t.Run(cli, func(t *testing.T) { testRemoteState(t, cli) })
+	}
+}
+
+func testRemoteState(t *testing.T, cli string) {
+	t.Helper()
 	dsn := os.Getenv("TFPLATFORM_TEST_DATABASE_URL")
 	if dsn == "" {
 		t.Skip("TFPLATFORM_TEST_DATABASE_URL is not set")
 	}
-	terraform, err := exec.LookPath("terraform")
+	binary, err := exec.LookPath(cli)
 	if err != nil {
-		t.Skip("terraform is not installed")
+		t.Skipf("%s is not installed", cli)
 	}
 	ctx := context.Background()
 	admin, err := pgxpool.New(ctx, dsn)
@@ -88,20 +95,25 @@ resource "terraform_data" "example" { input = "sample" }
 	write("ca.pem", pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: server.Certificate().Raw}))
 	run := func(args ...string) string {
 		t.Helper()
-		command := exec.CommandContext(ctx, terraform, args...)
+		command := exec.CommandContext(ctx, binary, args...)
 		command.Dir = root
 		command.Env = []string{"PATH=" + os.Getenv("PATH"), "HOME=" + root, "SSL_CERT_FILE=" + filepath.Join(root, "ca.pem"),
-			"TF_CLI_CONFIG_FILE=" + filepath.Join(root, "terraform.rc"), "CHECKPOINT_DISABLE=1"}
+			"CHECKPOINT_DISABLE=1"}
+		if cli == "tofu" {
+			command.Env = append(command.Env, "TF_TOKEN_"+strings.ReplaceAll(host, ".", "_")+"="+peer)
+		} else {
+			command.Env = append(command.Env, "TF_CLI_CONFIG_FILE="+filepath.Join(root, "terraform.rc"))
+		}
 		output, err := command.CombinedOutput()
 		if err != nil {
-			t.Fatalf("terraform %s: %v\n%s", strings.Join(args, " "), err, output)
+			t.Fatalf("%s %s: %v\n%s", cli, strings.Join(args, " "), err, output)
 		}
 		return string(output)
 	}
 	run("init", "-input=false", "-no-color")
 	run("apply", "-input=false", "-auto-approve", "-no-color")
 	if output := run("state", "pull"); !strings.Contains(output, `"terraform_data"`) {
-		t.Fatal("Terraform did not retrieve the remote state")
+		t.Fatalf("%s did not retrieve the remote state", cli)
 	}
 	item, err := store.Get(ctx, "team", "example")
 	if err != nil || item.Locked || !item.HasState {

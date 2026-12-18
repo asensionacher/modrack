@@ -28,13 +28,20 @@ import (
 )
 
 func TestProviderTerraformIntegration(t *testing.T) {
+	for _, cli := range []string{"terraform", "tofu"} {
+		t.Run(cli, func(t *testing.T) { testProviderCLIIntegration(t, cli) })
+	}
+}
+
+func testProviderCLIIntegration(t *testing.T, cli string) {
+	t.Helper()
 	dsn := os.Getenv("TFPLATFORM_TEST_DATABASE_URL")
 	if dsn == "" {
 		t.Skip("TFPLATFORM_TEST_DATABASE_URL is not set")
 	}
-	terraform, err := exec.LookPath("terraform")
+	binary, err := exec.LookPath(cli)
 	if err != nil {
-		t.Skip("terraform is not installed")
+		t.Skipf("%s is not installed", cli)
 	}
 	ctx := context.Background()
 	admin, err := pgxpool.New(ctx, dsn)
@@ -282,16 +289,16 @@ func TestProviderTerraformIntegration(t *testing.T) {
 		}
 		ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
 		defer cancel()
-		cmd := exec.CommandContext(ctx, terraform, "init", "-input=false", "-no-color")
+		cmd := exec.CommandContext(ctx, binary, "init", "-input=false", "-no-color")
 		cmd.Dir = dir
 		cmd.Env = []string{"PATH=" + os.Getenv("PATH"), "HOME=" + dir, "SSL_CERT_FILE=" + caPath,
 			"TF_CLI_CONFIG_FILE=" + filepath.Join(dir, "terraform.rc"), "CHECKPOINT_DISABLE=1"}
 		output, err := cmd.CombinedOutput()
 		if err != nil && wantSuccess {
-			t.Fatalf("terraform init %s: %v\n%s", name, err, output)
+			t.Fatalf("%s init %s: %v\n%s", cli, name, err, output)
 		}
 		if err == nil && !wantSuccess {
-			t.Fatalf("terraform init %s unexpectedly succeeded\n%s", name, output)
+			t.Fatalf("%s init %s unexpectedly succeeded\n%s", cli, name, output)
 		}
 		return string(output)
 	}

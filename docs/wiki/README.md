@@ -10,7 +10,7 @@ permalink: /wiki/
 
 This initial increment supports Terraform modules, providers, and remote state. The web interface supports local username/password accounts; Terraform CLI can sign in through the web application, and CI can use static bearer tokens. External identity providers such as Microsoft Entra ID are not implemented. Compose includes a local HTTPS proxy, bound only to loopback and intended for development.
 
-The examples distinguish Terraform and OpenTofu where their commands or configuration differ. Terraform 1.17.3 is covered by integration tests; OpenTofu interoperability has not yet been verified end to end. Test it in a non-production environment before relying on it.
+The examples distinguish Terraform and OpenTofu where their commands or configuration differ. Integration tests cover Terraform 1.17.3 and OpenTofu 1.13.12 for module downloads, provider installation, and local execution with remote state. OpenTofu interactive login has not been tested; use a static token as described below.
 
 ## Local quickstart
 
@@ -98,7 +98,7 @@ Sign in with `terraform login tf.registry.lan`, then configure the backend below
 <!-- client:opentofu -->
 ### OpenTofu
 
-Configure a static token using `TF_TOKEN_tf_registry_lan` as described in [Use a module](#use-a-module), then configure the backend below. OpenTofu remote-state interoperability has not yet been integration-tested.
+Configure a static token using `TF_TOKEN_tf_registry_lan` as described in [Use a module](#use-a-module), then configure the backend below.
 
 <!-- client:end -->
 
@@ -116,7 +116,7 @@ terraform {
 
 The organization is the registry namespace. A Publisher or Admin in that namespace can create a workspace automatically with `terraform init` or `tofu init` and run the CLI locally with remote state. The web application's **States** page lists accessible workspaces and their lock status; it does not display state contents. Readers can retrieve the complete state, including secrets, but cannot create, lock, or change it. A Reader running a read-only plan must explicitly use `-lock=false`.
 
-The backend uses a limited Terraform Enterprise-compatible API for local execution and named workspaces; it does not implement remote runs or the complete HCP Terraform API. Terraform 1.17.3 is covered by the integration test. State writes require a lock owned by the same token; `-lock=false` cannot be used to write state. Lock contention is rejected atomically, and a Publisher or Admin may use `terraform force-unlock` to recover an abandoned lock. Only force-unlock after confirming no operation is still running. Revoking a token while it holds a lock requires force-unlock with another authorized token.
+The backend uses a limited Terraform Enterprise-compatible API for local execution and named workspaces; it does not implement remote runs or the complete HCP Terraform API. State writes require a lock owned by the same token; `-lock=false` cannot be used to write state. Lock contention is rejected atomically, and a Publisher or Admin may use `terraform force-unlock` or `tofu force-unlock` to recover an abandoned lock. Only force-unlock after confirming no operation is still running. Revoking a token while it holds a lock requires force-unlock with another authorized token.
 
 Each successful update is stored as a separate version, and lineage, serial and checksum are checked. Versions currently have no automatic retention limit or web restore interface. State files are limited to 16 MiB. State and historical versions can contain sensitive values and are stored **unencrypted by the application** in PostgreSQL and its backups. Protect and back up the database, secure its storage and connections, and do not use this development setup for production secrets.
 
@@ -221,7 +221,7 @@ credentials "tf.registry.lan:8443" {
 }
 ```
 
-Keep that file private and never commit it. The included Git helper does not read this file; use a different Git credential helper or a `TF_TOKEN_` environment variable. The included [Azure naming example](https://github.com/asensionacher/modrack/tree/main/examples/avm-naming) demonstrates the default hostname.
+Keep that file private and never commit it. The included Git helper does not read this file. For a nonstandard port, use a separate Git credential helper, or the default Terraform login credentials file that the included helper reads. A port-bearing `TF_TOKEN_` variable is not a portable shell variable and may be removed when Git launches its helper. The included [Azure naming example](https://github.com/asensionacher/modrack/tree/main/examples/avm-naming) demonstrates the default hostname.
 
 The module detail page shows download requests for all versions or an individual available version. Each successful authorized Terraform download-resolution response is counted once; the registry cannot verify whether the subsequent Git download succeeds. Counts begin with this feature and persist across restarts and version availability changes. All-version totals include previously disabled versions. Weekly, monthly, and yearly counts use calendar periods in UTC.
 

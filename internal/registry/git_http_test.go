@@ -1,9 +1,11 @@
 package registry
 
 import (
+	"context"
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/pem"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/cgi"
@@ -14,6 +16,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/asensionacher/tfplatform/internal/auth"
 	"github.com/asensionacher/tfplatform/internal/catalog"
@@ -156,5 +159,75 @@ func TestPublishedGitDownload(t *testing.T) {
 		if err := exec.Command("git", "-C", clone, "cat-file", "-e", hidden).Run(); err == nil {
 			t.Fatalf("clone contains hidden commit %s", hidden)
 		}
+	}
+
+	helper := filepath.Join(dir, "git-credential-tfplatform")
+	build := exec.Command("go", "build", "-o", helper, "../../cmd/git-credential-tfplatform")
+	if output, err := build.CombinedOutput(); err != nil {
+		t.Fatalf("build Git credential helper: %v\n%s", err, output)
+	}
+	t.Run("git-helper-environment-token", func(t *testing.T) {
+		workdir := t.TempDir()
+		config := filepath.Join(workdir, "gitconfig")
+		if err := os.WriteFile(config, []byte(fmt.Sprintf("[credential \"https://tf.registry.lan\"]\n helper = !%s --host=tf.registry.lan\n", helper)), 0600); err != nil {
+			t.Fatal(err)
+		}
+		cmd := exec.Command("git", "credential", "fill")
+		cmd.Env = []string{"PATH=" + os.Getenv("PATH"), "HOME=" + workdir, "GIT_CONFIG_GLOBAL=" + config,
+			"GIT_CONFIG_NOSYSTEM=1", "GIT_TERMINAL_PROMPT=0", "TF_TOKEN_tf_registry_lan=" + token}
+		cmd.Stdin = strings.NewReader("protocol=https\nhost=tf.registry.lan\n\n")
+		output, err := cmd.Output()
+		if err != nil || !strings.Contains(string(output), "password="+token) {
+			t.Fatalf("Git credential helper did not return the configured token: %v", err)
+		}
+	})
+	registryHost := server.Listener.Addr().String()
+	for _, cli := range []string{"terraform", "tofu"} {
+		t.Run(cli, func(t *testing.T) {
+			binary, err := exec.LookPath(cli)
+			if err != nil {
+				t.Skipf("%s is not installed", cli)
+			}
+			workdir := t.TempDir()
+			write := func(name, contents string) {
+				t.Helper()
+				if err := os.WriteFile(filepath.Join(workdir, name), []byte(contents), 0600); err != nil {
+					t.Fatal(err)
+				}
+			}
+			write("main.tf", fmt.Sprintf("module \"network\" {\n source = %q\n version = \"1.0.0\"\n}\n", registryHost+"/team/network/aws"))
+			write("gitconfig", fmt.Sprintf("[credential \"https://%s\"]\n helper = !%s --host=%s\n", registryHost, helper, registryHost))
+			if err := os.Mkdir(filepath.Join(workdir, ".terraform.d"), 0700); err != nil {
+				t.Fatal(err)
+			}
+			// Git's shell may discard environment variables whose names contain a port.
+			write(".terraform.d/credentials.tfrc.json", fmt.Sprintf(`{"credentials":{%q:{"token":%q}}}`, registryHost, token))
+			ctx, cancel := context.WithTimeout(t.Context(), 90*time.Second)
+			defer cancel()
+			cmd := exec.CommandContext(ctx, binary, "init", "-input=false", "-no-color")
+			cmd.Dir = workdir
+			cmd.Env = []string{
+				"PATH=" + os.Getenv("PATH"), "HOME=" + workdir,
+				"SSL_CERT_FILE=" + registryCA, "GIT_SSL_CAINFO=" + registryCA,
+				"TF_TOKEN_" + strings.ReplaceAll(registryHost, ".", "_") + "=" + token,
+				"GIT_CONFIG_GLOBAL=" + filepath.Join(workdir, "gitconfig"), "GIT_CONFIG_NOSYSTEM=1",
+				"GIT_TERMINAL_PROMPT=0", "CHECKPOINT_DISABLE=1",
+			}
+			credential := exec.CommandContext(ctx, "git", "credential", "fill")
+			credential.Dir = workdir
+			credential.Env = cmd.Env
+			credential.Stdin = strings.NewReader("protocol=https\nhost=" + registryHost + "\n\n")
+			credentialOutput, credentialErr := credential.Output()
+			if credentialErr != nil || !strings.Contains(string(credentialOutput), "password="+token) {
+				t.Fatalf("Git credential helper did not return the configured token: %v", credentialErr)
+			}
+			if output, err := cmd.CombinedOutput(); err != nil {
+				t.Fatalf("%s init: %v\n%s", cli, err, output)
+			}
+			moduleFile, err := os.ReadFile(filepath.Join(workdir, ".terraform", "modules", "network", "main.tf"))
+			if err != nil || string(moduleFile) != "# published\n" {
+				t.Fatalf("published module: %q, %v", moduleFile, err)
+			}
+		})
 	}
 }
