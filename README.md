@@ -7,7 +7,7 @@ namespace-scoped access.
 > **Early development:** The included deployment is for local evaluation, not
 > production or public-internet exposure. State is not encrypted by the
 > application, and account password changes and recovery are not yet available.
-> Review the [security and operations guidance](docs/wiki/README.md) before use.
+> Review the [security and operations guidance](docs/wiki/getting-started.md) before use.
 
 ## What is included
 
@@ -25,7 +25,7 @@ The Community license does **not** impose a user-count limit or license fee.
 ## Get started
 
 Requirements: Docker Compose v2 and OpenSSL. Follow the
-[local quickstart and wiki](docs/wiki/README.md#local-quickstart) to configure
+[local quickstart](docs/wiki/getting-started.md#local-quickstart) to configure
 secrets, generate a development CA, and start the services. The setup binds the
 HTTPS proxy to loopback by default.
 
@@ -41,7 +41,10 @@ cd web && npm ci && npm run build
 
 Database-backed integration tests additionally require
 `TFPLATFORM_TEST_DATABASE_URL` pointing to an isolated test database. See the
-[wiki](docs/wiki/README.md) for registry usage, roles, state, and operations.
+[documentation](https://asensionacher.github.io/modrack/wiki/) for registry usage, roles, state, and operations.
+The source is in `docs/wiki/`. To export its pages to an existing GitHub Wiki
+checkout, run `python3 scripts/export-wiki.py /path/to/modrack.wiki`; this
+overwrites the generated pages in that checkout.
 
 ## Contributing
 

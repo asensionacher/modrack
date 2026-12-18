@@ -10,7 +10,7 @@
 
 - Go: `go test ./...`, `go test ./internal/registry -run TestRegistryAuthorizationAndProtocol`, `go vet ./...`, and `go build ./cmd/registry`.
 - Web: `cd web && npm ci`, `npm run dev`, `npm run typecheck`, and `npm run build`.
-- Run locally with `docker compose up --build` after configuring the variables described in `docs/wiki/README.md`.
+- Run locally with `docker compose up --build` after configuring the variables described in `docs/wiki/getting-started.md`.
 
 ## Architecture
 

@@ -443,8 +443,16 @@ a { color: inherit; }
 .docs-callout strong { color: var(--text); }
 .docs-callout a { color: #c1b4ff; }
 
-.prose { max-width: 820px; padding-top: 64px; padding-bottom: 90px; color: var(--muted); }
+.docs-layout { width: min(calc(100% - 48px), var(--max-width)); margin: 0 auto; display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 60px; align-items: start; }
+.docs-navigation { position: sticky; top: 24px; padding: 68px 0 32px; }
+.docs-navigation p { margin: 0 0 14px 12px; color: var(--subtle); font-size: 12px; font-weight: 700; }
+.docs-navigation ul { display: grid; gap: 3px; margin: 0; padding: 0; list-style: none; }
+.docs-navigation a { display: block; padding: 9px 12px; border-radius: 8px; color: var(--muted); font-size: 13px; font-weight: 600; text-decoration: none; }
+.docs-navigation a:hover { background: rgba(255,255,255,.05); color: var(--text); }
+.docs-navigation a[aria-current="page"] { background: rgba(155,125,255,.14); color: #d3c8ff; }
+.docs-layout .prose { width: 100%; min-width: 0; max-width: 820px; margin: 0; padding-top: 64px; padding-bottom: 90px; color: var(--muted); }
 .prose h1, .prose h2, .prose h3 { color: var(--text); letter-spacing: -.035em; line-height: 1.25; }
+.prose h1, .prose h2, .prose h3 { scroll-margin-top: 24px; }
 .prose h1 { margin: 0 0 28px; font-size: clamp(36px, 4vw, 48px); }
 .prose h2 { margin: 40px 0 12px; font-size: 25px; }
 .prose h3 { margin: 28px 0 8px; font-size: 18px; }
@@ -465,13 +473,25 @@ a { color: inherit; }
 .prose .highlight .na, .prose .highlight .nb, .prose .highlight .nc, .prose .highlight .nf, .prose .highlight .nv, .prose .highlight .nt, .prose .highlight .nx { color: #92c9ff; }
 .prose .highlight .o, .prose .highlight .p { color: #d5d9eb; }
 .prose blockquote { margin: 20px 0; padding: 4px 17px; border-left: 2px solid var(--purple); color: var(--muted); }
-.client-switch { display: inline-flex; gap: 4px; padding: 4px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg-raised); }
-.client-switch button { padding: 9px 16px; border: 0; border-radius: 7px; background: transparent; color: var(--muted); font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
-.client-switch button:hover { color: var(--text); }
-.client-switch button[aria-selected="true"] { background: rgba(155, 125, 255, .2); color: #e4ddff; }
+.client-example { margin: 22px 0; border: 1px solid var(--line); border-radius: 10px; background: var(--bg-raised); overflow: hidden; }
+.client-tabs { display: flex; border-bottom: 1px solid var(--line); background: rgba(12,17,28,.32); }
+.client-tabs button { position: relative; padding: 12px 18px; border: 0; border-top: 2px solid transparent; border-right: 1px solid transparent; background: transparent; color: var(--muted); font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
+.client-tabs button:hover { color: var(--text); }
+.client-tabs button[aria-selected="true"] { border-top-color: var(--purple); border-right-color: var(--line); background: var(--bg-raised); color: var(--text); }
+.client-tabs button:focus-visible { z-index: 1; outline-offset: -4px; }
+.client-panel { padding: 16px 20px; }
+.client-panel > :first-child { margin-top: 0; }
+.client-panel > :last-child { margin-bottom: 0; }
+.client-panel:focus-visible { outline-offset: -4px; }
 .prose [role="tabpanel"][hidden] { display: none; }
 
 @media (max-width: 850px) {
+  .docs-layout { grid-template-columns: 1fr; gap: 0; }
+  .docs-navigation { position: static; padding: 28px 0 0; }
+  .docs-navigation p { margin-left: 0; }
+  .docs-navigation ul { display: flex; flex-wrap: wrap; gap: 4px; }
+  .docs-navigation a { padding: 8px 10px; }
+  .docs-layout .prose { padding-top: 40px; }
   .hero { grid-template-columns: 1fr; gap: 14px; padding-top: 70px; }
   .hero-visual { min-height: 360px; }
   .feature-grid { grid-template-columns: repeat(2, 1fr); }
@@ -488,6 +508,7 @@ a { color: inherit; }
   .site-nav .nav-cta { padding: 7px 9px; }
   .hero, .section, .workflow-section, .community-section, .closing-cta,
   .docs-hero, .docs-grid, .prose { width: min(calc(100% - 32px), var(--max-width)); }
+  .docs-layout { width: calc(100% - 32px); }
   .hero { min-height: auto; padding: 62px 0 36px; }
   .hero h1 { font-size: clamp(45px, 13vw, 63px); }
   .hero-lede { font-size: 15px; }
@@ -509,7 +530,8 @@ a { color: inherit; }
   .docs-hero { padding-top: 48px; }
   .docs-card { min-height: auto; }
   .docs-card p { min-height: 0; }
-  .prose { padding-top: 43px; }
+  .docs-layout .prose { padding-top: 36px; }
+  .client-panel { padding: 14px; }
   .prose table { display: block; overflow-x: auto; }
 }
 

@@ -1,5 +1,19 @@
 ---
 layout: default
 ---
-<article class="prose">{{ content }}</article>
+<div class="docs-layout">
+  <nav class="docs-navigation" aria-label="Documentation">
+    <p>Documentation</p>
+    <ul>
+      <li><a href="{{ '/wiki/' | relative_url }}"{% if page.nav == 'home' %} aria-current="page"{% endif %}>Overview</a></li>
+      <li><a href="{{ '/wiki/getting-started/' | relative_url }}"{% if page.nav == 'getting-started' %} aria-current="page"{% endif %}>Getting started</a></li>
+      <li><a href="{{ '/wiki/access/' | relative_url }}"{% if page.nav == 'access' %} aria-current="page"{% endif %}>Access and users</a></li>
+      <li><a href="{{ '/wiki/modules/' | relative_url }}"{% if page.nav == 'modules' %} aria-current="page"{% endif %}>Modules</a></li>
+      <li><a href="{{ '/wiki/providers/' | relative_url }}"{% if page.nav == 'providers' %} aria-current="page"{% endif %}>Providers</a></li>
+      <li><a href="{{ '/wiki/remote-state/' | relative_url }}"{% if page.nav == 'remote-state' %} aria-current="page"{% endif %}>Remote state</a></li>
+      <li><a href="{{ '/wiki/architecture/' | relative_url }}"{% if page.nav == 'architecture' %} aria-current="page"{% endif %}>Architecture</a></li>
+    </ul>
+  </nav>
+  <article class="prose">{{ content }}</article>
+</div>
 <script src="{{ '/assets/client-tabs.js' | relative_url }}" defer></script>
